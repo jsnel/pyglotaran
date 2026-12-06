@@ -1,5 +1,13 @@
 # Changelog
 
+(changes-0_8_1)=
+
+## 🚀 0.8.1 (Unreleased)
+
+### ✨ Features
+
+- ✨ Allow coherent-artifact `order` up to 5 (Gaussian IRF plus its first four time derivatives)
+
 (changes-0_8_0)=
 
 ## 🚀 0.8.0 (2026-11-11)
