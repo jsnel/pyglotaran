@@ -1,18 +1,29 @@
 # Quickstart
 
-This page runs one fit from a script: it creates a dataset, describes a model, fits it, saves the result and loads it again. The script needs only pyglotaran, without a notebook or a plotting package. The {doc}`getting started guide <notebooks/getting_started/getting_started>` covers the same steps in a notebook, with plots.
+Imagine measuring the light from a sample after a short laser pulse.
+The signal at 630 nm fades quickly. At 670 nm it lingers. **Can we recover
+both decay rates from one measurement?**
+
+You'll run a complete analysis, then see how the script works. The script
+makes a simulated measurement with two known rates and adds a little noise.
+That gives you a way to check the answer.
 
 ## Run the script
 
-Download {download}`fit_and_reload.py <examples/fit_and_reload.py>` and run it with [uv]:
+1. Download {download}`fit_and_reload.py <examples/fit_and_reload.py>`
+   into an empty folder.
+2. Open a terminal in that folder. If you haven't used `uv` before,
+   [install uv](installation.md) first.
+3. Run this command. The first run downloads Python and the packages it needs.
 
 ```shell
 uv run fit_and_reload.py
 ```
 
-uv reads the dependencies from the comment at the top of the script and creates an environment for it. In an environment that has pyglotaran [installed](installation.md), run it with `python fit_and_reload.py`.
+If you've already [installed pyglotaran](installation.md) in an active
+environment, you can use `python fit_and_reload.py` instead.
 
-The script prints:
+The script prints the following results. The last digits may vary slightly.
 
 ```text
 success: True
@@ -21,29 +32,112 @@ root mean square error: 0.0100
 rates.1 = 0.5999 +/- 0.0024
 rates.2 = 0.0995 +/- 0.0002
 loaded rates: [0.5999, 0.0995]
-arrays of the element 'decay': ['a_matrix', 'amplitudes', 'concentrations', 'initial_concentrations', 'k_matrix', 'kinetic_amplitudes', 'reduced_k_matrix']
 shape of the fitted data: (201, 31)
 ```
 
-The fit recovers the rates 0.6 and 0.1 that the data were created with.
+**Look at the two rates first.** The script used 0.6 and 0.1 per picosecond
+to make the data. The fit found 0.5999 and 0.0995. The numbers after `+/-`
+are the estimated standard errors of these rates.
 
-## The script
+A larger rate means a faster decay. For an exponential decay, the **lifetime**
+is 1 divided by the rate. After one lifetime about 37% of the original
+population remains. Here the lifetimes are about 1.7 ps and 10 ps.
+One picosecond (ps) is one trillionth of a second.
+
+## How the script works
+
+The code below comes from the download. You can read along without typing
+it again.
+
+### 1. Make a measurement
+
+Think of the data as a table. Each row is a time after the pulse, and each
+column is a wavelength. Reading down one column gives a **time trace**.
+Reading across one row gives a **spectrum** at that time.
 
 ```{literalinclude} examples/fit_and_reload.py
 :language: python
+:start-at: import numpy
+:end-before: "# 2. Scheme"
 ```
 
-## What the steps do
+Each state contributes a table of its own. `np.outer` multiplies every value
+in a decay curve by every value in its spectrum. We add the two tables and
+some random noise. The fixed seed makes the noise repeatable.
 
-1. **Data.** A dataset is an `xarray.Dataset` with a variable `data` of two dimensions. The kinetic element of the model describes the dimension `time`; the other dimension can have any name. `load_dataset` from `glotaran.io` reads a dataset from a file.
-2. **Scheme.** The `library` holds the elements of the model, here one kinetic element with two compartments that each decay with their own rate. The `experiments` assign elements to datasets. The dataset label `my_data` is the key under which the data are passed to `optimize`.
-3. **Parameters.** `rates: [1.0, 0.05]` defines the parameters `rates.1` and `rates.2` with their starting values. The scheme refers to parameters by these labels.
-4. **Fit.** `scheme.optimize` returns a result. `optimization_info.success` says that the optimizer returned a solution and `termination_reason` says why it stopped; a fit that stops at the limit of function evaluations also has `success == True`. With the default `verbose=True` the fit prints the iteration table of the optimizer.
-5. **Save and load.** `save_result` writes the folder `quickstart_result` with the scheme as YAML, the parameters as CSV and the arrays as NetCDF. `load_result` reads the folder back.
+The `xarray.Dataset` keeps the signal and its labels together. Its variable
+`data` has 201 rows (`time`) and 31 columns (`spectral`).
+
+### 2. Describe the two decays
+
+The **scheme** tells pyglotaran what physical processes to fit. This one
+is written in YAML, a text format where indentation shows what belongs
+together. The script reads it directly from a string.
+
+```{literalinclude} examples/fit_and_reload.py
+:language: python
+:start-at: scheme = load_scheme(
+:end-before: "# 3. Parameters"
+```
+
+Read the scheme in two parts.
+
+- **`library`** defines an *element* called `decay`. It describes how the
+  populations of two states, or *compartments*, change with time. The entry
+  `(s1, s1): rates.1` means that `s1` decays at a rate named `rates.1`.
+  The other state decays independently.
+- **`experiments`** connects the model to the data. The experiment
+  `my_experiment` has one dataset, `my_data`. It uses the `decay` element.
+  Its *activation* describes the pulse. Here both populations start at 1
+  at time zero and the pulse is treated as instantaneous.
+
+### 3. Choose starting values
+
+```{literalinclude} examples/fit_and_reload.py
+:language: python
+:start-at: parameters = load_parameters(
+:end-before: "# 4. Fit"
+```
+
+The first value in `rates` becomes `rates.1` and the second becomes
+`rates.2`. We deliberately start at 1.0 and 0.05, some way from the
+values used to generate the data.
+
+### 4. Fit every wavelength together
+
+```{literalinclude} examples/fit_and_reload.py
+:language: python
+:start-at: result = scheme.optimize(
+:end-before: "# 5. Save"
+```
+
+The key `"my_data"` must match the label in the scheme. Both rates apply
+to **all 31 wavelengths**. At each wavelength the fit can change how much
+of the fast and slow decays it uses. This is how two traces can look so
+different and still share the same rates.
+
+The returned `result` holds the fitted parameters and the statistics
+you saw in the terminal. Use `verbose=True` to see the individual steps.
+
+The optimizer adjusts the rates to reduce the sum of the squared differences
+between the measurement and the model. The `ftol` message means that further
+steps were making very little difference to that sum. Always read the
+[reason the fit stopped](user_documentation/fit.md) alongside `success`.
+
+### 5. Save and reopen the result
+
+```{literalinclude} examples/fit_and_reload.py
+:language: python
+:start-at: save_result(result,
+```
+
+The last two lines of output come from the copy on disk. Check that the
+rates agree with the fit and that the fitted table still has 201 rows and
+31 columns.
 
 ## Where to go next
 
-- The {doc}`getting started guide <notebooks/getting_started/getting_started>` adds an instrument response function, plotting and a project that records each fit.
-- [Public API and file formats](reference/public_api.md) lists the names, arguments and files used here, for applications that call pyglotaran.
-
-[uv]: https://docs.astral.sh/uv/
+- [Read the fitted spectra and concentrations](user_documentation/results.md).
+- Follow the {doc}`notebook tutorial <notebooks/getting_started/getting_started>`
+  to fit a model in which one state feeds another.
+- Look up the [Python API and file formats](reference/public_api.md).

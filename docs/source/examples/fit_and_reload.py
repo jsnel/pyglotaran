@@ -14,12 +14,15 @@ from glotaran.io import load_result
 from glotaran.io import load_scheme
 from glotaran.io import save_result
 
-# 1. Data: two species that decay with the rates 0.6 and 0.1, each with its own spectrum.
+# 1. Data. Each excited state has its own decay rate and spectrum.
+# Use picoseconds for time and nanometres for wavelength.
 time = np.linspace(0, 20, 201)
 spectral = np.linspace(600, 700, 31)
-decays = [np.exp(-rate * time) for rate in (0.6, 0.1)]
-spectra = [np.exp(-(((spectral - center) / 15) ** 2)) for center in (630, 670)]
-signal = sum(np.outer(decay, spectrum) for decay, spectrum in zip(decays, spectra, strict=True))
+fast = np.exp(-0.6 * time)
+slow = np.exp(-0.1 * time)
+spectrum_1 = np.exp(-(((spectral - 630) / 15) ** 2))
+spectrum_2 = np.exp(-(((spectral - 670) / 15) ** 2))
+signal = np.outer(fast, spectrum_1) + np.outer(slow, spectrum_2)
 noise = np.random.default_rng(seed=0).normal(scale=0.01, size=signal.shape)
 dataset = xr.Dataset(
     {"data": (("time", "spectral"), signal + noise)},
@@ -70,5 +73,4 @@ loaded = load_result("quickstart_result")
 
 fit = loaded.optimization_results["my_data"]
 print("loaded rates:", [round(p.value, 4) for p in loaded.optimized_parameters.all()])
-print("arrays of the element 'decay':", sorted(fit.elements["decay"].data_vars))
 print("shape of the fitted data:", fit.fitted_data.shape)
