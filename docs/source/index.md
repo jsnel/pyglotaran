@@ -1,59 +1,59 @@
 # pyglotaran
 
-pyglotaran is a Python library for global and target analysis of time-resolved spectroscopy data. It fits one model to one or more datasets at once. A _scheme_ describes the model, the _parameters_ hold the starting values, and the _result_ holds the optimized parameters, the fitted data, the residuals and the contribution of each element of the model as [xarray](https://docs.xarray.dev/en/stable/) datasets.
+A pulse of light excites a sample. At one wavelength the signal fades almost
+immediately. At another it lasts much longer. **How many processes could
+explain those changes, and how fast are they?**
 
-pyglotaran is the computation library and has no graphical interface. Plotting is in the companion package [pyglotaran-extras](https://github.com/glotaran/pyglotaran-extras).
+pyglotaran is a Python package for analysing time-resolved spectra. You
+propose a model and fit it to all the wavelengths together. The fit gives
+you estimates of the rates and a way to see where the model misses the data.
 
-## Install
+## Try a first fit
 
-pyglotaran needs Python 3.13 or 3.14. With [uv](https://docs.astral.sh/uv/), create an environment in a new folder and install pyglotaran into it:
+[**Fit two decays and inspect the result**](quickstart.md) with pyglotaran 0.8.0.
+The example makes its own data, so you can check the answer against the two
+rates used to generate them. You need [uv](installation.md) and a terminal.
+You can follow the explanation here even if you don't run the script.
 
-```shell
-uv venv --python 3.14
-uv pip install --python .venv pyglotaran
-```
+## What does the fit tell you?
 
-`--python .venv` installs into the new environment also when another one is active. [Installation](installation.md) has the details, including how to activate the environment.
+- In **global analysis**, you look for a common set of lifetimes across
+  wavelengths. A fast decay may dominate at one wavelength and barely show
+  up at another. The fit estimates how much of each decay appears at each
+  wavelength.
+- In **target analysis**, you propose a physical model. For example, does
+  one excited state feed a second state as it decays? You specify the
+  [connections between states](user_documentation/scheme.md) and estimate
+  the rates for those steps.
 
-## A fit
+In both cases, compare the fitted signal with the measurements.
+[Inspecting the differences](user_documentation/fit.md) helps you decide
+whether to revisit the model.
 
-```python
-from glotaran.io import load_dataset, load_parameters, load_scheme
+## Where to go next
 
-scheme = load_scheme("scheme.yml")
-parameters = load_parameters("parameters.yml")
-result = scheme.optimize(parameters, {"my_data": load_dataset("data.ascii")})
-result.save("my_result")
-```
+- **I want to work in a notebook.** [Install the plotting tools](installation.md)
+  and follow the {doc}`notebook tutorial <notebooks/getting_started/getting_started>`.
+- **I have measurements.** [Prepare your data](user_documentation/data.md),
+  then follow the [guides](user_documentation/index.md) to fit a model.
+  See [worked examples with measured data](https://github.com/glotaran/pyglotaran-examples).
+- **I have a 0.7 analysis.** [Migrate the model, script and results](migrating_from_0_7.md).
+- **I want to repeat or share an analysis.** [Record and export fits](user_documentation/project.md).
+- **I need a particular function or file format.** Look it up in the
+  [reference](reference/index.md).
 
-The [quickstart](quickstart.md) is a complete script that runs as it is.
+## Help and citation
 
-## Where to start
+Ask a question on [GitHub](https://github.com/glotaran/pyglotaran/issues),
+[Discord](https://discord.gg/KfnEYRSTJx) or the
+[mailing list](https://groups.google.com/forum/#!forum/glotaran).
+Before planning a study, read the
+[usage notice for scientists](https://github.com/glotaran/pyglotaran/blob/main/NOTICE.md#usage-notice-for-scientists).
 
-| You want to | Start with |
-| --- | --- |
-| Run a first fit from a script | [Quickstart](quickstart.md) |
-| Analyse data in a notebook, with plots | {doc}`Getting started <notebooks/getting_started/getting_started>` |
-| Learn one task at a time: data, schemes, parameters, fits, results | [Guides](user_documentation/index.md) |
-| Port an analysis written for pyglotaran 0.7 | [Migrating from 0.7](migrating_from_0_7.md) |
-| Record, compare and export fits | [Projects](user_documentation/project.md) |
-| Build an application that calls pyglotaran | [Public API and file formats](reference/public_api.md) |
-| See analyses of measured data | [pyglotaran-examples](https://github.com/glotaran/pyglotaran-examples) |
-
-## Features
-
-- Models are written as YAML scheme files, with a JSON Schema for completion and validation in an editor.
-- Parameters are estimated with variable projection or non-negative least squares.
-- Several datasets can be fitted together with shared parameters.
-- Model elements and file formats are plugins, so you can add your own.
-- Data and results are xarray datasets, built on NumPy and SciPy.
-
-## Help and citing
-
-- Questions and suggestions: [GitHub issues](https://github.com/glotaran/pyglotaran/issues), [Discord](https://discord.gg/KfnEYRSTJx) or the [mailing list](https://groups.google.com/forum/#!forum/glotaran).
-- To cite pyglotaran, use "pyglotaran: a lego-like Python framework for global and target analysis of time-resolved spectra" (DOI: [10.1007/s43630-023-00460-y](https://doi.org/10.1007/s43630-023-00460-y)).
-- Before you commit to pyglotaran for a study, read the [usage notice](https://github.com/glotaran/pyglotaran/blob/main/NOTICE.md#usage-notice-for-scientists).
-- pyglotaran is developed in the same lab as [Glotaran](https://github.com/glotaran/glotaran-legacy), the Java interface to the R package TIMP, and does not replace it.
+If you use pyglotaran in your research, please cite
+[the paper describing pyglotaran](https://doi.org/10.1007/s43630-023-00460-y).
+Looking for the Java interface to TIMP? See
+[Glotaran](https://github.com/glotaran/glotaran-legacy).
 
 ```{toctree}
 :hidden:
