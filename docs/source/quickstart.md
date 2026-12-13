@@ -11,7 +11,8 @@ That gives you a way to check the answer.
 ## Run the script
 
 1. Download {download}`fit_and_reload.py <examples/fit_and_reload.py>`
-   into an empty folder.
+   into an empty folder. Each run replaces the example files in
+   `quickstart_result`, so keep your own results elsewhere.
 2. Open a terminal in that folder. If you haven't used `uv` before,
    [install uv](installation.md) first.
 3. Run this command. The first run downloads Python and the packages it needs.
@@ -170,9 +171,48 @@ The last two lines of output come from the copy on disk. Check that the
 rates agree with the fit and that the fitted table still has 201 rows and
 31 columns.
 
+## Try the same fit from files
+
+Open `quickstart_result`. The files `scheme.yml` and
+`initial_parameters.csv` describe the model and the starting guesses.
+The estimates are in `optimized_parameters.csv`. Keep the whole folder
+together so `load_result` can find the data.
+
+To see how a fit works with a file from an instrument, start with the
+simulated data you just saved. In a new Python session with
+[pyglotaran installed](installation.md), run this from the folder
+containing `quickstart_result`.
+
+```python
+from pathlib import Path
+
+from glotaran.io import load_dataset, load_parameters, load_scheme
+
+folder = Path("quickstart_result")
+scheme = load_scheme(folder / "scheme.yml")
+parameters = load_parameters(folder / "initial_parameters.csv")
+data_file = folder / "optimization_results" / "my_data" / "input_data.nc"
+dataset = load_dataset(data_file)
+
+result = scheme.optimize(parameters, {"my_data": dataset}, verbose=False)
+print(result.optimized_parameters.to_dataframe()[["label", "value"]])
+```
+
+You should recover the same two rates. To try your own measurement, change
+`data_file` to the path to your [prepared data](user_documentation/data.md).
+The label `my_data` still identifies the dataset in the scheme, whatever
+the file is called.
+
+Before interpreting the rates, check the time units and consider whether
+two independent decays are a plausible [model](user_documentation/scheme.md)
+for your sample. A time axis in nanoseconds gives rates per nanosecond.
+
 ## Where to go next
 
-- [Read the fitted spectra and concentrations](user_documentation/results.md).
+- [Check why the fit stopped](user_documentation/fit.md) and
+  [plot the residuals](user_documentation/plotting.md).
+- [Read the fitted spectra and concentrations](user_documentation/results.md)
+  or [keep a record of each fit](user_documentation/project.md).
 - Follow the {doc}`notebook tutorial <notebooks/getting_started/getting_started>`
   to fit a model in which one state feeds another.
 - Look up the [Python API and file formats](reference/public_api.md).
