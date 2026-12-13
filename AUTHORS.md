@@ -13,7 +13,7 @@
 
 ## 🎓 Supervision
 
-- 🎓🙏 dr. Ivo H.M. van Stokkum \<i.h.m.van.stokkum@vu.nl> ([University profile](https://research.vu.nl/en/persons/ihm-van-stokkum))
+- 🎓🙏 dr. Ivo H.M. van Stokkum \<i.h.m.van.stokkum@vu.nl> ([University homepage](https://www.nat.vu.nl/~ivo/))
 
 ## 📖 Emoji Legend
 
