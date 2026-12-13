@@ -1,37 +1,129 @@
 # Prepare data
 
-A dataset is an `xarray.Dataset` with a variable `data` that has two dimensions:
+Before choosing a model, pick one wavelength. Can you follow the signal
+at that wavelength as time passes? If so, you already have the two axes
+pyglotaran needs.
 
-- The **model dimension** is the one the elements of the scheme describe. Its name is the `dimension` of the elements, which defaults to `time` for a kinetic element. An element with `dimension: delay` describes data with a dimension `delay`.
-- The **global dimension** is the other one, for example the wavelength. It can have any name; these pages use `spectral`.
+- The **model dimension** is the axis along which you model a change.
+  For a decay it's usually `time`.
+- The **global dimension** tells you which trace you're looking at.
+  Here it's wavelength, named `spectral`. All the traces share the
+  same decay rates.
 
-The order of the two dimensions does not matter. An `xarray.DataArray` is accepted as well and is used as `data`.
+A dataset keeps the numbers, axis names and coordinates together.
+Download {download}`data.py <../examples/data.py>` and run `uv run data.py`
+to try the conversions and file formats below with simulated data.
 
-## Create, weight, save and load a dataset
+## Start with a table
 
-Script: {download}`data.py <../examples/data.py>`
+Suppose your instrument exports a comma-separated file called
+`measurement.csv`. The first column holds time in picoseconds. The other
+column headings are wavelengths in nanometres. Here are three rows
+and two wavelengths from an example measurement.
+
+```text
+time,630,670
+0,0.988,1.014
+5,0.048,0.612
+10,0.012,0.374
+```
+
+You can save those four lines as `measurement.csv` to try the following
+code. Use the complete measurement for an actual fit.
+
+```python
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+table = pd.read_csv("measurement.csv", index_col=0)
+dataset = xr.Dataset(
+    {"data": (("time", "spectral"), table.to_numpy(dtype=float))},
+    coords={
+        "time": table.index.to_numpy(dtype=float),
+        "spectral": table.columns.to_numpy(dtype=float),
+    },
+)
+print(dict(dataset.sizes))
+print(dataset.data.sel(time=5, spectral=670).item())
+print(np.isfinite(dataset.data.values).all())
+```
+
+You should see
+
+```text
+{'time': 3, 'spectral': 2}
+0.612
+True
+```
+
+The second line is a useful check. Find the row for 5 ps and the column
+for 670 nm in the original file. Reading back the same number checks
+that you've attached the labels to the right axes.
+
+If wavelengths run **down** your table and times run **across** it,
+insert `table = table.T` just after `read_csv`. Remove units from the
+numeric column headings, but record them with your analysis. A rate
+fitted to a time axis in picoseconds is in inverse picoseconds.
+
+## Start with arrays
+
+With a two-dimensional array `signal` and arrays of times and wavelengths,
+you can skip the table. The first axis of `signal` here has one entry per
+time and the second has one per wavelength.
 
 ```{literalinclude} ../examples/data.py
 :language: python
-:start-at: import numpy
+:start-at: dataset = xr.Dataset(
+:end-before: print("from arrays:"
 ```
 
-The script prints:
+The variable holding the signal must be called `data` in an
+`xarray.Dataset`. You can also pass an `xarray.DataArray` directly.
+The dimension order can change as long as each name stays with its axis.
+The kinetic element looks for `time` by default. If your axis is called
+`delay`, rename it with `dataset = dataset.rename({"delay": "time"})` or set
+`dimension: delay` on the element.
 
-```text
-from arrays: {'time': 201, 'spectral': 31} ['data']
-from a table: {'time': 201, 'spectral': 31}
-weights: [0.1, 1.0]
-from data_example.nc: {'time': 201, 'spectral': 31} ['data', 'weight']
-from data_example.ascii: {'time': 201, 'spectral': 31, 'left_singular_value_index': 31, 'singular_value_index': 31, 'right_singular_value_index': 31} ['data', 'data_left_singular_vectors', 'data_right_singular_vectors', 'data_singular_values']
-same values: True
-```
+## Before you fit
+
+- Count the samples on each axis. Plot a few [time traces](plotting.md)
+  to check the time origin and signs of the signals.
+- Check that the coordinates and signal are numeric and finite. A missing
+  measurement and a measured zero mean different things. Investigate gaps
+  before choosing how to handle them.
+- Use the exact dataset label from your [scheme](scheme.md) when calling
+  `scheme.optimize`. The [Quickstart](../quickstart.md#try-the-same-fit-from-files)
+  uses `my_data`.
+
+:::{warning}
+A fit with missing values can be misleading. With a `NaN` in the data,
+a fit with free parameters and the default solver reports
+`Residuals are not finite in the initial point.` A dry run or a fit with
+all parameters fixed can return a `NaN` cost, even with `success=True`
+in the fixed case. Non-negative least squares raises `ValueError`.
+:::
 
 ## Weights
 
-A variable `weight` with the shape of `data` multiplies the residuals of the fit. A weight below 1 makes a region count less.
+If part of a detector is noisier, you may want it to have less influence.
+A weight multiplies a residual **before** the fit squares it. At a weight
+of 0.1 the same residual contributes one hundredth as much to the sum
+of squares as it would at a weight of 1.
 
-Weights can also be set in the scheme, as `weights` of a dataset. Each entry has a `value` and an optional interval on the global dimension, on the model dimension, or on both:
+In `data.py`, the first five wavelengths lie between 600 and 615 nm.
+Start with ones everywhere, then change just that interval.
+
+```{literalinclude} ../examples/data.py
+:language: python
+:start-at: dataset["weight"] =
+:end-before: print("weights:"
+```
+
+You can instead put weights under the dataset in the scheme. In this
+fragment the second weight reduces the influence of early times.
+The scheme uses the nearest sampled points for the interval endpoints
+and includes both. Where the intervals overlap, the weights multiply to 0.05.
 
 ```yaml
 experiments:
@@ -46,20 +138,39 @@ experiments:
             model_interval: [0, 1]
 ```
 
-Weights from the scheme are used in the fit and are not added to the `input_data` of the result. If the data have a variable `weight`, the fit uses it and ignores the `weights` of the dataset in the scheme.
+If the dataset already contains a `weight` variable, it takes precedence
+over **all** the scheme weights. Weights from the scheme affect the fit
+without becoming part of the result's `input_data`.
 
 ## File formats
 
-| Format | Load | Save | Content |
+Use `load_dataset` and `save_dataset` from `glotaran.io`. The extension
+selects the format unless you supply `format_name`.
+
+| Format | Read | Write | What it holds |
 | --- | --- | --- | --- |
-| `nc` | yes | yes | NetCDF as written by xarray; keeps the whole dataset |
-| `ascii` | yes | yes | Wavelength-explicit or time-explicit text file with one array. Loading adds the singular value decomposition of the data |
-| `sdt` | yes | no | Becker & Hickl SDT file |
+| `nc` | Yes | Yes | NetCDF keeps the labelled dataset, including weights. |
+| `ascii` | Yes | Yes | Wavelength-explicit or time-explicit text with one signal array. Loading also computes a singular value decomposition. |
+| `sdt` | Yes | No | Becker & Hickl SDT measurements. |
 
-`load_dataset` and `save_dataset` take the format from the file extension, or from `format_name`.
+In `data.py`, compare what survives a round trip through each format.
 
-## Before you fit
+```{literalinclude} ../examples/data.py
+:language: python
+:start-at: save_dataset(dataset,
+```
 
-- The data cannot contain `NaN`. A fit of such data with free parameters ends with `success == False` and the reason `Residuals are not finite in the initial point.` A fit in which every parameter is fixed returns `success == True` with `cost` NaN, and a dry run returns `cost` NaN without an error; check the statistics for NaN in these cases. In an experiment with `residual_function: non_negative_least_squares` the fit raises `ValueError` instead.
-- The model dimension needs the name the element expects. A kinetic element with the default `dimension: time` and data that have no dimension `time` raises `KeyError`.
-- The dataset needs the variable `data`, or is a `DataArray`.
+The full script prints
+
+```text
+from arrays: {'time': 201, 'spectral': 31} ['data']
+from a table: {'time': 201, 'spectral': 31}
+weights: [0.1, 1.0]
+from data_example.nc: {'time': 201, 'spectral': 31} ['data', 'weight']
+weight in data_example.ascii: False
+same values: True
+```
+
+Both files preserve the signal to the precision checked here. Choose NetCDF
+if you also want the weights. See [plugins](using_plugins.md) to check which
+formats your installation supports.

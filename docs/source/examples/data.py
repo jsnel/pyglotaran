@@ -32,7 +32,7 @@ from_table = xr.Dataset(
 )
 print("from a table:", dict(from_table.sizes))
 
-# A weight has the shape of the data. Here the first 5 wavelengths count ten times less.
+# Multiply the residual at each of the first five wavelengths by 0.1.
 dataset["weight"] = xr.ones_like(dataset.data)
 dataset["weight"].loc[{"spectral": slice(600, 615)}] = 0.1
 print("weights:", np.unique(dataset.weight).tolist())
@@ -45,5 +45,5 @@ print("from data_example.nc:", dict(loaded.sizes), sorted(loaded.data_vars))
 # The ascii format holds one array, so it takes the data without the weight.
 save_dataset(dataset.data, "data_example.ascii", allow_overwrite=True)
 loaded = load_dataset("data_example.ascii")
-print("from data_example.ascii:", dict(loaded.sizes), sorted(loaded.data_vars))
+print("weight in data_example.ascii:", "weight" in loaded)
 print("same values:", bool(np.allclose(loaded.data.transpose("time", "spectral"), signal)))
