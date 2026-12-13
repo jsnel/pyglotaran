@@ -13,7 +13,7 @@ you estimates of the rates and a way to see where the model misses the data.
 [**Fit two decays and inspect the result**](quickstart.md) with pyglotaran 0.8.0.
 The example makes its own data, so you can check the answer against the two
 rates used to generate them. You can follow the explanation without
-running the script, or run it with [uv](installation.md) in a terminal.
+running the script, or [install uv](installation.md) and run it in a terminal.
 
 ```{figure} images/png/quickstart_traces.png
 :alt: Two traces start near 1. After 5 ps the signal is about 0.05 at 630 nm and 0.61 at 670 nm.
@@ -41,11 +41,14 @@ whether to revisit the model.
 
 ## Where to go next
 
+- **I want to write my own script.** [Install pyglotaran](installation.md#install-pyglotaran-for-your-own-scripts)
+  and [fit a model from files](quickstart.md#try-the-same-fit-from-files).
 - **I want to work in a notebook.** [Install the plotting tools](installation.md#add-plotting-and-jupyterlab)
   and follow the {doc}`notebook tutorial <notebooks/getting_started/getting_started>`.
 - **I have measurements.** [Prepare your data](user_documentation/data.md),
   then follow the [guides](user_documentation/index.md) to fit a model.
   See [worked examples with measured data](https://github.com/glotaran/pyglotaran-examples).
+- **I have several measurements of the same sample.** [Fit the datasets together](user_documentation/multiple_datasets.md).
 - **I have a 0.7 analysis.** [Migrate the model, script and results](migrating_from_0_7.md).
 - **I want to repeat or share an analysis.** [Record and export fits](user_documentation/project.md).
 - **I need a particular function or file format.** Look it up in the

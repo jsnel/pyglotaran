@@ -1,3 +1,4 @@
+(prerequisites)=
 # Installation
 
 Choose what you want to run. The [Quickstart](quickstart.md) needs just
@@ -8,6 +9,7 @@ tools to that environment.
 These instructions use pyglotaran **0.8.0** with Python **3.13 or 3.14**.
 In Python you import the package as `glotaran`.
 
+(recommended-installation-method-using-uv)=
 ## Run a downloaded example
 
 [Install uv](https://docs.astral.sh/uv/getting-started/installation/),
