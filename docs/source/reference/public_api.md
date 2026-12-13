@@ -117,11 +117,13 @@ to keep a fit on disk.
 
 | Attribute on `result` | Contents |
 | --- | --- |
-| `scheme` | Copy of the model used for the fit |
+| `scheme`, `experiments` | Copy of the model and its experiments |
+| `source_path` | Path after loading or saving, when set |
+| `saving_options` | Settings associated with the result. Check the [saved files](#result-folder) for available arrays. |
 | `initial_parameters` | Starting values |
 | `optimized_parameters` | Parameters used by the model, with the estimates |
 | `optimization_info` | Statistics and termination information for the whole fit |
-| `optimizer_settings` | Method, tolerances and evaluation limit |
+| `optimizer_settings` | Method, tolerances and evaluation limit, or `None` if absent from the file |
 | `optimization_results` | Dataset label → `OptimizationResult` |
 | `input_data` | Dataset label → input dataset or array |
 | `record` | Project record reference, or `None` |
@@ -327,102 +329,146 @@ to isolate output, cancel a fit or impose a timeout.
 
 ## Data
 
-A dataset is an `xarray.Dataset` with a variable `data` of two dimensions. One is the model dimension, named by the `dimension` field of the elements of the dataset. Its default is `time` for the kinetic, damped-oscillation, coherent-artifact and pfid elements and `spectral` for the spectral element; the baseline and clp-guide elements have no default and take the dimension in `dimension`. All entries of `elements` of a dataset need the same dimension. The other is the global dimension, which `global_elements` describe. An optional variable `weight` with the same shape weights the residuals; it replaces the `weights` of the dataset in the scheme. An `xarray.DataArray` is taken as `data`.
+For a time-resolved spectrum, provide a two-dimensional `xarray.Dataset`
+with a variable named `data`, or pass an `xarray.DataArray` as the signal.
+Use one coordinate per axis. The [data guide](../user_documentation/data.md)
+shows how to convert a measurement table.
 
-Dataset labels name folders in a saved result. A label cannot be empty, end with `.` or a space, contain one of `<>:"/\|?*`, or be a Windows device name such as `CON`. Labels are unique across the experiments of a scheme and cannot differ only in case.
+- **Model dimension.** All entries in a dataset's `elements` must model
+  the same axis. The default is `time` for `kinetic`, `damped-oscillation`,
+  `coherent-artifact` and `pfid`, and `spectral` for a spectral element.
+  Supply `dimension` explicitly for `baseline` and `clp-guide`.
+- **Global dimension.** This is the other axis, often wavelength. An
+  optional `global_elements` list describes that axis.
+- **Weights.** An optional `weight` variable with the same shape as `data`
+  multiplies the residuals. It takes precedence over `weights` in the
+  scheme.
+
+Check the signal and weights for missing and infinite values. For example,
+`np.isfinite(data["data"]).all().item()` should be `True` for the data in
+the [workflow](#workflow), with NumPy imported as `np`.
+
+:::{warning}
+A dry run does not guarantee finite data. With one NaN in the Quickstart
+signal, the default optimizer reports a failure for free rates. With both
+rates fixed it can return `success=True` and a NaN cost. A dry run can
+also give a NaN cost. With `non_negative_least_squares` the same cases
+raise `ValueError`.
+:::
+
+Dataset labels must be unique across experiments. Dataset, element and
+activation labels become folder or file names. Within each set, avoid
+labels differing only by case. Empty names, trailing dots or spaces,
+control characters, the characters `<>:"/\|?*` and Windows device names
+such as `CON` or `NUL` are invalid.
 
 ## Files
 
 ### Scheme file
 
-A scheme file is YAML with the extension `.yml` or `.yaml` and two top-level keys.
+A scheme is YAML (`.yml` or `.yaml`). This is the model from the
+{doc}`notebook tutorial <../notebooks/getting_started/getting_started>`.
 
-```yaml
-library:
-  sequential:
-    type: kinetic
-    rates:
-      (s2, s1): kinetic.1
-      (s3, s2): kinetic.2
-      (s3, s3): kinetic.3
-
-experiments:
-  my_experiment:
-    datasets:
-      my_data:
-        elements: [sequential]
-        activations:
-          irf:
-            type: gaussian
-            center: irf.center
-            width: irf.width
-            compartments:
-              s1: input.1
+```{literalinclude} ../notebooks/getting_started/my_project/models/my_scheme.yaml
+:language: yaml
 ```
 
-- `library` maps an element label to an element. `type` is one of `kinetic`, `spectral`, `baseline`, `coherent-artifact`, `damped-oscillation`, `pfid` and `clp-guide`, or the name of an element plugin.
-- `experiments` maps an experiment label to an experiment. An experiment has `datasets` and the optional `residual_function` (`variable_projection` or `non_negative_least_squares`), `scale`, `clp_relations`, `clp_penalties`, `clp_link_method` and `clp_link_tolerance`.
-- A dataset has `elements` and the optional `global_elements`, `element_scale`, `global_element_scale`, `weights` and `data` (a file path). It also accepts `residual_function`, which the fit does not use; set it on the experiment. Elements add fields: the kinetic, damped-oscillation and coherent-artifact elements add `activations`, the pfid element adds one `activation` of `type: multi-gaussian`.
-- A value that is a parameter is the label of a parameter in the parameter file, or a number for a fixed value.
-- A rate key `(to, from)` names the target and the source compartment.
+- `library` maps labels to elements. Built-in types are `kinetic`,
+  `spectral`, `baseline`, `coherent-artifact`, `damped-oscillation`,
+  `pfid` and `clp-guide`. Plugins can add types.
+- `experiments` maps labels to experiments. Each contains `datasets`.
+  Other settings are `residual_function`, `scale`, `clp_relations`,
+  `clp_penalties`, `clp_link_method` and `clp_link_tolerance`.
+- A dataset lists its `elements`. It can also specify `global_elements`,
+  `element_scale`, `global_element_scale`, `weights` and a `data` path.
+  Kinetic, damped-oscillation and coherent-artifact elements use
+  `activations`. A PFID element uses a single `activation` of type
+  `multi-gaussian`.
+- A parameter reference can be a label or a fixed number.
+  A rate key is `(to, from)`. In the example, `s1` feeds `s2` at the rate
+  `kinetic.1`. See [Write a scheme](../user_documentation/scheme.md).
 
-The [JSON Schema](#json-schema-of-the-scheme) lists every field and type. `load_scheme` checks more, and the remaining checks run when a fit starts, also with `dry_run=True`: a missing parameter, and model issues such as an empty `activations: {}` of a kinetic dataset.
+#### Settings to double-check
+
+`load_scheme` expects `library` and `experiments`. Missing keys raise
+`KeyError`. Other top-level keys can be silently ignored. In contrast,
+the [JSON Schema](#json-schema-of-the-scheme) rejects unknown top-level
+keys.
+
+Set `residual_function` on the **experiment**. The loader accepts the
+field on a dataset, but it has no effect there. The default is
+`variable_projection`. To restrict estimated amplitudes, use
+[`non_negative_least_squares`](../user_documentation/constraints.md#non-negative-amplitudes).
+
+A dataset with `global_elements` needs its own experiment. For such a
+dataset the fit ignores `clp_constraints`, `clp_relations` and
+`clp_penalties`. Keep the 0.8.0 spellings `equal_area` for the penalty
+and `reciproke_global_axis` for the Gaussian response option.
 
 ### Parameter files
 
-A YAML parameter file is a list of parameters or a mapping of groups. A parameter is a value, or a list with an optional label, the value and an optional mapping of options.
+A YAML parameter file can hold a list or named groups. Each entry is
+either a value or a list with an optional label, a value and optional
+settings. This file supplies the starting values for the scheme above.
 
-```yaml
-input:
-  - ["1", 1, { vary: false }]
-
-kinetic: [0.51, 0.31, 0.11]
-
-irf:
-  - [center, 0.31]
-  - [width, 0.11, { min: 0, max: 1 }]
+```{literalinclude} ../notebooks/getting_started/my_project/parameters/my_parameters.yaml
+:language: yaml
 ```
 
-The label of a parameter is the labels of its groups and its own label joined by `.`, here `input.1`, `kinetic.1` to `kinetic.3`, `irf.center` and `irf.width`. A parameter without a label gets its position in the list, counted from 1. A label consists of ASCII letters, digits, `_` and `.`.
+Join group and entry names with dots, as in `irf.center`. An unnamed
+entry uses its position starting at 1, as in `kinetic.1`. Use ASCII
+letters, digits, underscores and dots. Some names are reserved.
 
-| Option | Meaning | Default |
+| YAML setting | Alternative spelling | Default |
 | --- | --- | --- |
-| `vary` | Optimize the parameter | `true` |
-| `min`, `max` | Bounds | none |
-| `non-negative` | Keep the value positive by optimizing its logarithm | `false` |
-| `expr` | Expression that computes the value; `$label` refers to another parameter | none |
+| `vary` | | `true` |
+| `min`, `max` | `minimum`, `maximum` | No bounds |
+| `non-negative` | `non_negative` | `false` |
+| `expr` | `expression` | None |
+| `standard-error` | `standard_error` | Unknown |
 
-A table file (`.csv`, `.tsv`, `.xlsx`, `.ods`) has one row for each parameter with the columns `label` and `value`, and optionally `standard_error`, `expression`, `minimum`, `maximum`, `non_negative` and `vary`. Saved parameters use this layout.
+`expr` calculates a value using references such as `$kinetic.1`.
+`non-negative` fits the logarithm of the value. Unknown options can be
+ignored without a warning. A typo such as `vari: false` can leave a
+parameter free. See [Choose parameters](../user_documentation/parameters.md)
+for examples and a check of the loaded values.
 
-| Format | Load | Save |
+| Format | Read | Write |
 | --- | --- | --- |
-| `yml`, `yaml`, `yml_str` | yes | no |
-| `csv`, `tsv`, `xlsx`, `ods` | yes | yes |
+| `yml`, `yaml` or YAML text with `yml_str` | Yes | No |
+| `csv`, `tsv`, `xlsx`, `ods` | Yes | Yes |
+
+Tables need one row per parameter with `label` and `value`. Optional
+columns are `standard_error`, `expression`, `minimum`, `maximum`,
+`non_negative` and `vary`. The CSV writer uses the text `None` for a
+missing standard error or expression.
 
 ### Data files
 
-| Format | Load | Save | Content |
+| Format | Read | Write | Contents |
 | --- | --- | --- | --- |
-| `nc` | yes | yes | NetCDF, as written by xarray |
-| `ascii` | yes | yes | Wavelength-explicit or time-explicit text file |
-| `sdt` | yes | no | Becker & Hickl SDT file |
+| `nc` | Yes | Yes | NetCDF dataset |
+| `ascii` | Yes | Yes | Wavelength-explicit or time-explicit Glotaran text |
+| `sdt` | Yes | No | Becker & Hickl SDT data |
 
 ### Result folder
 
-`save_result(result, "my_result/result.yml")` writes:
+`result.save("my_result")` writes a folder. To reopen it, use
+`load_result("my_result")` from `glotaran.io`. The available arrays depend
+on the elements and activations in the scheme.
 
 ```text
 my_result/
-  result.yml                      index of the files below and the fit statistics
+  result.yml
   scheme.yml
   initial_parameters.csv
   optimized_parameters.csv
-  parameter_history.csv           starting values; with verbose=True one row for each function evaluation
-  optimization_history.csv        iteration table of the optimizer; empty with verbose=False
+  parameter_history.csv
+  optimization_history.csv
   optimization_results/
     <dataset label>/
-      input_data.nc               variable data, and weight if present
-      residuals.nc                variable residual
+      input_data.nc
+      residuals.nc
       fitted_data.nc
       elements/<element label>.nc
       activations/<activation label>.nc
@@ -430,20 +476,62 @@ my_result/
       fit_decomposition/matrix.nc
 ```
 
-`result.yml` holds the relative path of each file, the `meta` values of each dataset, `optimization_info` and `optimizer_settings`. `load_result` takes the folder or the path of `result.yml`.
+`result.yml` is the index. It stores relative paths, the statistics
+of the fit and each dataset, and the optimizer settings. There is no
+separate result format version. To find the writer's package version,
+read `optimization_info.glotaran_version` **in the YAML file**. On a
+loaded Python object this property reports the running version.
 
-`SavingOptions` selects the file formats (`data_format`, `parameters_format`, `scheme_format`) and, with `data_filter`, the arrays to leave out: `input_data`, `residuals`, `fitted_data`, `elements`, `activations` and `fit_decomposition`. `SAVING_OPTIONS_MINIMAL` leaves out all six.
+- `parameter_history.csv` starts with the initial values. With
+  `verbose=True` it also records parameters at function evaluations.
+  `optimization_history.csv` holds the iteration table. With
+  `verbose=False` it has only a header.
+- `input_data.nc` contains `data` and any input `weight`. The variable in
+  `residuals.nc` is called `residual`.
+- `fitted_data.nc`, `clp.nc` and `matrix.nc` use xarray's placeholder
+  variable name `__xarray_dataarray_variable__`. Use `xr.load_dataarray`
+  to open a single-array file without hard-coding that name.
+- `optimized_parameters.csv` includes standard errors. The covariance
+  matrix and Jacobian are omitted from the saved result.
 
-Two entries of `data_filter` differ from the others:
+#### Saving options
 
-- `fitted_data.nc` is not read by `load_result`. A loaded result computes `fitted_data` from `input_data` and `residuals`, so a result saved without `residuals` has no fitted data after loading.
-- `input_data` is left out only for data that were loaded with `load_dataset`. `result.yml` then holds the path of the original file relative to the result folder, and the result loads only while that file stays in place. Data created in memory are always written.
+`glotaran.io` provides `SavingOptions`, `SAVING_OPTIONS_DEFAULT` and
+`SAVING_OPTIONS_MINIMAL`. Pass `saving_options` to `result.save` or
+`save_result`. The defaults use `data_format="nc"`,
+`parameters_format="csv"` and `scheme_format="yml"`.
 
-The covariance matrix and the Jacobian are not saved; `optimized_parameters.csv` holds the standard errors.
+`data_filter` is the set of items to **leave out**. The choices are
+`input_data`, `residuals`, `fitted_data`, `elements`, `activations` and
+`fit_decomposition`. The minimal option requests all six exclusions.
+Two details affect what you can recover.
+
+1. **Keep the residuals if you need the fitted signal.** On loading,
+   `fit.fitted_data` is calculated from input data and residuals. The
+   loader does not read `fitted_data.nc`. If only `residuals` is filtered
+   out, the file can still exist while `fit.fitted_data` returns `None`
+   with a warning.
+2. **Check where the input data live.** If you filter out `input_data`
+   after using `load_dataset`, the saved result can point to the source
+   file outside the result folder. Keep it in place. Inputs made in
+   memory without a source path are written even with minimal saving.
+   For an independent copy of the exact fitted inputs, use a project
+   export.
 
 ### Project folder
 
-A project folder holds `project.gta`, one record folder for each fit in `results/` and one folder for each export in `exports/`. `record.yml` and `export.yml` carry `schema_version: 1`. A record folder holds the scheme, the parameters and the histories of a fit, without data or result arrays; `Project.recompute` needs the input data again. An export is a result folder with `export.yml` and a copy of `project.gta` added, and includes the input data. [Projects](../user_documentation/project.md) describes the files.
+A [project](../user_documentation/project.md) contains a `project.gta`
+description, a `results` folder for records and an `exports` folder for
+portable results. Both `record.yml` and `export.yml` have
+`schema_version: 1`.
+
+- **Record.** A fit through `project.optimize` keeps the scheme,
+  parameters, histories and summaries. Supply the data again to
+  `project.recompute`. A saved `Result` does not keep its live `record`
+  reference.
+- **Export.** `project.export` writes a result folder with the fitted
+  inputs, `export.yml` and a copy of `project.gta`. If an export of that
+  name exists, the default is to warn and leave the old copy unchanged.
 
 (what-is-public)=
 (stability-rules)=
