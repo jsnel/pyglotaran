@@ -1,5 +1,15 @@
 # Changelog
 
+(changes-unreleased)=
+
+## Unreleased
+
+### 📚 Documentation
+
+- 📚 Walk through a first fit in pyglotaran 0.8.0, from two simulated decays to a saved
+  result. Add runnable examples, a notebook tutorial, a migration guide for 0.7 users
+  and a reference for the Python API and file formats (#1655).
+
 (changes-0_8_0)=
 
 ## 🚀 0.8.0 (2026-11-11)
