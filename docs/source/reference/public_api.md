@@ -71,24 +71,31 @@ The fit works on copies of the inputs.
   scheme mentions a file. Extra dataset labels do not contribute to
   the fit.
 
-Pass the following options by keyword.
+Pass options by keyword, for example `scheme.optimize(parameters, datasets, dry_run=True)`.
 
-| Option | Default | Effect |
-| --- | --- | --- |
-| `optimization_method` | `"TrustRegionReflection"` | Also accepts `"Dogbox"` and `"Levenberg-Marquardt"`. |
-| `maximum_number_function_evaluations` | `None` | Use SciPy's limit or supply your own. |
-| `ftol`, `xtol`, `gtol` | `1e-8` each | Stop on a small change in cost, a small step or a small gradient, respectively. |
-| `dry_run` | `False` | Evaluate once at the starting parameters. |
-| `verbose` | `True` | Print iterations and retain the parameter history. |
-| `raise_exception` | `False` | Raise an optimizer error immediately when set to `True`. See [exceptions](#errors-and-warnings). |
+**Method and stopping conditions**
+
+- `optimization_method` defaults to `"TrustRegionReflection"`. Other choices
+  are `"Dogbox"` and `"Levenberg-Marquardt"`.
+- `maximum_number_function_evaluations` defaults to `None`, which uses
+  SciPy's limit. Pass a positive integer to set your own limit.
+- `ftol`, `xtol` and `gtol` default to `1e-8` each. They test for a small
+  change in cost, a small step and a small gradient, respectively.
 
 For the trust-region methods, `None` disables an individual tolerance.
 Leave at least one usable tolerance. Levenberg–Marquardt requires all
 three tolerances and does not support finite parameter bounds.
 
-A [dry run](../user_documentation/fit.md#a-dry-run) is useful for checking
-the model with your inputs. It also solves for the amplitudes. It can stop
-at the first problem, so check the [data](#data) separately.
+**Evaluation and output**
+
+- `dry_run` defaults to `False`. Set it to `True` for a
+  [single evaluation](../user_documentation/fit.md#a-dry-run) at the starting
+  parameters. This solves for the amplitudes. It can stop at the first
+  problem, so check the [data](#data) separately.
+- `verbose` defaults to `True`. Set it to `False` to suppress the iteration
+  table and keep only the starting values in the [parameter history](#result-folder).
+- `raise_exception` defaults to `False`. Set it to `True` to raise an
+  [optimizer error](#errors-and-warnings) immediately.
 
 ### Parameters
 
@@ -288,18 +295,25 @@ For the tables and the 0.8.0 registry imports, see
 
 ### Errors and warnings
 
-The exceptions below do not all share a pyglotaran base class. Code
-that must recover from a failed fit should handle errors both while
-loading the inputs and while running `scheme.optimize`.
+Handle errors when loading inputs and when running `scheme.optimize`.
+There is no single pyglotaran base class for all these exceptions.
 
-| Name | Import from | Typical cause |
-| --- | --- | --- |
-| `GlotaranUserError` | `glotaran.model.errors` | Missing dataset or repeated dataset label |
-| `GlotaranModelError` | `glotaran.model.errors` | Inconsistent model |
-| `GlotaranModelIssues` | `glotaran.model.errors` | Model problems found at fit time, e.g. empty activations. Subclass of `GlotaranModelError`. |
-| `ParameterNotFoundError` | `glotaran.parameter.parameters` | Unknown parameter label |
-| `UnsupportedMethodError` | `glotaran.optimization.optimization` | Unknown optimization method |
-| `GlotaranApiDeprecationWarning` | `glotaran.deprecation` | Use of a deprecated name |
+**Model and dataset errors** come from `glotaran.model.errors`.
+
+- `GlotaranUserError` can mean that a dataset is missing or that a
+  dataset label occurs twice.
+- `GlotaranModelError` signals an inconsistent model.
+- `GlotaranModelIssues` is a subclass of `GlotaranModelError`. It reports
+  problems found at fit time, such as empty activations.
+
+**Other errors and warnings** have their own import paths.
+
+- `ParameterNotFoundError` from `glotaran.parameter.parameters` means
+  the model refers to an unknown parameter label.
+- `UnsupportedMethodError` from `glotaran.optimization.optimization`
+  means the optimizer does not recognise the method name.
+- `GlotaranApiDeprecationWarning` from `glotaran.deprecation` warns
+  that a name has been deprecated.
 
 An invalid parameter label or an unexpected field on an experiment,
 dataset, element or activation can raise `pydantic.ValidationError`.
