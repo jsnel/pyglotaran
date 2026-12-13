@@ -1,68 +1,156 @@
 # Run a fit and judge the outcome
 
-`scheme.optimize(parameters, datasets)` runs the fit and returns a result. `datasets` maps each dataset label of the scheme to its data. The arguments are listed under [Scheme and fit](../reference/public_api.md#scheme-and-fit) in the reference.
-
-## How a fit can end
-
-`result.optimization_info.success` is `True` when the optimizer returned a solution. It is also `True` when the fit stopped at the limit of function evaluations, so read `termination_reason` as well. This script runs the four cases and tells them apart. It starts with the dataset, the scheme and the parameters of the [quickstart](../quickstart.md); the part shown here follows them.
-
-Script: {download}`fit_outcome.py <../examples/fit_outcome.py>`
+Can a single decay explain both bands in the [Quickstart](../quickstart.md)?
+Try it. Download {download}`fit_outcome.py <../examples/fit_outcome.py>` and
+run `uv run fit_outcome.py`. The script makes the same measurement and
+fits it twice, first with two decays and then with one.
 
 ```{literalinclude} ../examples/fit_outcome.py
 :language: python
-:start-at: def outcome
+:start-at: datasets = {"my_data": dataset}
+:end-before: report("Two decays"
 ```
 
-The script prints:
+The key `my_data` connects the data to its label in each scheme. The two
+calls return separate results. To see why the first fit stopped, look at
+`two.optimization_info.termination_reason`.
+
+## What to check after a fit
+
+**Did the optimizer converge?** Both fits report `ftol`. This means the
+optimizer found very little further improvement in the sum of squared
+residuals. Both fits converged. Now look at what each model predicts.
+
+```{figure} ../images/png/fit_one_or_two.png
+:alt: At 630 nm the one-decay fit starts too low and then stays too high. The two-decay fit follows the data and its residuals scatter around zero.
+:width: 100%
+
+One column of the measurement, at 630 nm. The top panel shows the signal in
+arbitrary units. The lower panel shows what is left after subtracting each
+fit from the data.
+```
+
+**Do the residuals look random?** At time zero, the dashed curve falls
+short of the data by about 0.65. By 5 ps, it is too high by about 0.14.
+The one-decay model has to use the same rate at all wavelengths. It cannot
+follow both the fast decay at 630 nm and the slow one at 670 nm.
+
+**How big are the errors?** The script adds noise with a standard deviation
+of 0.01. The root mean square error (RMSE) across all wavelengths is 0.0622
+with one decay and 0.0100 with two. The second model brings the residuals
+down to the noise level.
+
+With real measurements, [plot the residuals](plotting.md) across the whole
+dataset. A pattern could come from a missing process, an incorrect time
+zero or an instrumental effect. Check these possibilities before adding
+another decay. If you use weights or penalties, the overall RMSE also
+reflects those choices.
+
+### How certain are the rates?
+
+Read the fitted values and their estimated standard errors together.
+
+```python
+rate = two.optimized_parameters.get("rates.2")
+print(rate.value, rate.standard_error)
+```
+
+Here the slow rate is about 0.0995 per picosecond and its standard error is
+about 0.0002 per picosecond. That estimate assumes the model is suitable.
+Even the one-decay fit gives a small standard error for its single rate.
+
+- If the error is large compared with the value, try other starting values.
+  See whether different rates describe the data equally well.
+- If a value ends up close to a bound, check the units and your reason for
+  [choosing that bound](parameters.md). The bound may limit the fit.
+- With `non-negative: true` the optimizer fits the **logarithm** of the
+  value. For small errors, multiply `value` by `standard_error` to estimate
+  the uncertainty in the original units. Here a log error of 0.0022 would
+  give about 0.0995 × 0.0022 ≈ 0.0002 per picosecond.
+
+## How a fit can end
+
+**Read both `success` and `termination_reason`.** In 0.8.0, `success` can
+be `True` even when the optimizer ran out of steps. The remaining examples
+in the script show how to recognise the different outcomes.
+
+| What happened | `success` | What to look for |
+| --- | --- | --- |
+| Converged | `True` | Little change in the error (`ftol`), a small step (`xtol`) or a small gradient (`gtol`). |
+| Reached the evaluation limit | `True` | The message mentions the maximum number of function evaluations. |
+| No parameters free to vary | `True` | `No free parameters to optimize.` Check the `vary` flags. |
+| Evaluated the starting point | `False` | `Dry run.` |
+| Optimization failed | `False` | An error message. Check the warning too. |
+
+Here is the complete output. Exact counts and messages can vary with SciPy.
 
 ```text
-fit: converged
-  success=True, evaluations=5, rmse=0.0100
-  termination_reason: `ftol` termination condition is satisfied.
-fit with two evaluations: stopped at the evaluation limit
-  success=True, evaluations=2, rmse=0.0115
-  termination_reason: The maximum number of function evaluations is exceeded.
-dry run: evaluated only
-  success=False, evaluations=1, rmse=0.0433
-  termination_reason: Dry run.
-fit with a starting value outside its bounds: failed
-  success=False, evaluations=0, rmse=none
-  termination_reason: Initial guess is outside of provided bounds
+Two decays: converged
+  success=True, evaluations=5, RMSE=0.0100
+  `ftol` termination condition is satisfied.
+One decay: converged
+  success=True, evaluations=8, RMSE=0.0622
+  `ftol` termination condition is satisfied.
+Two evaluations: stopped at the evaluation limit
+  success=True, evaluations=2, RMSE=0.0115
+  The maximum number of function evaluations is exceeded.
+Dry run: evaluated only
+  success=False, evaluations=1, RMSE=0.0433
+  Dry run.
+Fixed rates: evaluated only, all rates fixed
+  success=True, evaluations=1, RMSE=0.0433
+  No free parameters to optimize.
+Start outside the bounds: failed
+  success=False, evaluations=0, RMSE=none
+  Initial guess is outside of provided bounds
   warnings: ['Optimization failed:']
   with raise_exception=True: ValueError
 ```
 
-| Outcome | `success` | `termination_reason` |
-| --- | --- | --- |
-| Converged | `True` | A termination condition of SciPy (`ftol`, `xtol` or `gtol`) is satisfied |
-| Stopped at the evaluation limit | `True` | `The maximum number of function evaluations is exceeded.` |
-| No free parameters (every parameter fixed) | `True` | `No free parameters to optimize.` |
-| Dry run (`dry_run=True`) | `False` | `Dry run.` |
-| Failed | `False` | The message of the error |
+**Try it.** The third fit stops after two evaluations. Continue from the
+rates it found by adding these lines to the script. Does the error get
+closer to 0.0100?
 
-A fit without free parameters evaluates the model once; `success` is `True` although nothing was optimized.
+```python
+continued = scheme.optimize(limited.optimized_parameters, datasets, verbose=False)
+report("Continued fit", continued)
+```
 
-An error inside the optimizer gives a warning, and the fit still returns a result. With `raise_exception=True` the error is raised. Some errors are raised whatever the value of `raise_exception`:
-
-- Problems with the input are raised before the fit starts, for example `GlotaranUserError` for a dataset label of the scheme without data, or `ParameterNotFoundError` for a parameter the scheme uses that is missing.
-- If the model cannot be evaluated at the parameters where the optimizer stopped, the error of the optimizer is raised after the warning. Data with a NaN in an experiment with `residual_function: non_negative_least_squares` end this way with a `ValueError`.
-
-A script or application that must continue after a failed fit catches exceptions around `scheme.optimize`. [Errors and warnings](../reference/public_api.md#errors-and-warnings) in the reference lists them.
-
-## What to check after a fit
-
-- **Termination.** A fit that stopped at the evaluation limit has not converged. Continue from `result.optimized_parameters`, or raise `maximum_number_function_evaluations`.
-- **Root mean square error.** For data without weights, `optimization_info.root_mean_square_error` is in the units of the data. For a model that describes the data it is close to the noise level: 0.0100 above, for noise with a standard deviation of 0.01.
-- **Standard errors.** `result.optimized_parameters` has a `standard_error` for each free parameter. A standard error that is large compared with the value means the data do not determine that parameter. For a parameter with `non-negative: true` the fit optimizes the logarithm of the value, and `standard_error` is the error of that logarithm: it is a relative error, and the error of the value is approximately `value * standard_error`. A rate of 0.0995 with a `standard_error` of 0.0022 has an error of about 0.0002.
-- **Parameters at a bound.** A value equal to its `minimum` or `maximum` means the bound decides the value.
-- **Residuals.** `result.optimization_results["my_data"].residuals` should look like noise. Structure in the residuals means the model misses a component. [Plotting](plotting.md) shows how to look at them.
+You can also increase `maximum_number_function_evaluations` in the original
+call. Give the fit more time only after checking the starting values and
+the model.
 
 ## A dry run
 
-`dry_run=True` evaluates the model once at the starting values without optimizing. The result has all arrays, so you can compare the starting point with the data before a long fit.
+```{literalinclude} ../examples/fit_outcome.py
+:language: python
+:start-at: trial = scheme.optimize
+:end-before: report("Dry run"
+```
+
+A dry run evaluates the model once. The starting rates stay fixed while
+pyglotaran finds the amplitudes for those rates. You can already
+[inspect the fitted data and residuals](results.md) before committing to
+a long optimization.
+
+**Check your understanding.** Why do the dry run and the fixed-rate fit
+give the same RMSE? Both evaluate the same two rates, 1.0 and 0.05, once.
+The difference in `success` tells you how you asked for that evaluation.
 
 ## Output and running fits from an application
 
-With the default `verbose=True` the fit prints the iteration table of the optimizer. `verbose=False` prints nothing.
+The final example starts a rate at 1.0 with a maximum of 0.5. By default,
+pyglotaran warns about the optimizer error and returns a failed result if
+it can still evaluate the model. Use `raise_exception=True` to raise the
+optimizer error immediately.
 
-`scheme.optimize` returns when the fit has ended, and replaces `sys.stdout` of the process while the optimizer runs. An application that needs a timeout or a way to cancel a fit runs the fit in a separate Python process.
+Some errors always raise an exception. These include missing inputs such
+as a dataset or parameter and errors that prevent evaluation after a
+failure. For example, a NaN in the data can cause `non_negative_least_squares`
+to raise `ValueError`. See the [exceptions](../reference/public_api.md#errors-and-warnings)
+and [fit options](../reference/public_api.md#scheme-and-fit).
+
+The default `verbose=True` shows an iteration table. Use `verbose=False` to
+hide it. `scheme.optimize` blocks until the fit ends and temporarily
+replaces `sys.stdout` for the process. Use a separate process if an
+application needs to cancel a fit or enforce a timeout.
