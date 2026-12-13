@@ -53,33 +53,38 @@ result = scheme.optimize(parameters, {"my_data": dataset}, verbose=False)
 table = result.optimized_parameters.to_dataframe()
 print(table[["label", "value", "standard_error"]].round(4).to_string(index=False))
 
-# Correlation of the free parameters, from the covariance matrix.
+# Follow one population and find the peak of its spectrum.
+fit = result.optimization_results["my_data"]
+decay = fit.elements["decay"]
+fast = decay.concentrations.sel(compartment="s1")
+spectrum = decay.amplitudes.sel(compartment="s1")
+print("s1 at 0 and 5 ps:", fast.sel(time=[0, 5]).to_numpy().round(4))
+print("s1 spectrum peaks at", float(spectrum.idxmax("spectral")), "nm")
+
+# Add the contributions of the two states to reconstruct the signal.
+signal_from_states = (decay.concentrations * decay.amplitudes).sum("compartment")
+print("matches the fit:", np.allclose(signal_from_states, fit.fitted_data))
+
+# Use the covariance matrix while the fit is still in memory.
 info = result.optimization_info
-errors = np.sqrt(np.diag(info.covariance_matrix))
-correlation = info.covariance_matrix / np.outer(errors, errors)
+scale = np.sqrt(np.diag(info.covariance_matrix))
+correlation = info.covariance_matrix / np.outer(scale, scale)
 print("free parameters:", info.free_parameter_labels)
 print("correlation of the two rates:", round(float(correlation[0, 1]), 3))
 
-# Arrays of one dataset.
-fit = result.optimization_results["my_data"]
-decay = fit.elements["decay"]
-print("spectra:", dict(decay.amplitudes.sizes))
-print("concentrations:", dict(decay.concentrations.sizes))
-print(
-    "residuals:", dict(fit.residuals.sizes), "largest:", round(float(abs(fit.residuals).max()), 4)
-)
-print("meta:", fit.meta.model_dimension, fit.meta.global_dimension)
-
-# Save everything, or only the parameters and the statistics.
+# Keep the full result and a smaller copy without the fitted arrays.
 result.save("results_example", allow_overwrite=True)
 result.save("results_example_minimal", saving_options=SAVING_OPTIONS_MINIMAL, allow_overwrite=True)
 
-# Load with pyglotaran.
+# Reload the full result and check that the fitted signal survived.
 loaded = load_result("results_example")
-print("loaded:", sorted(loaded.optimization_results["my_data"].elements["decay"].data_vars))
+saved_fit = loaded.optimization_results["my_data"]
+residual = saved_fit.residuals["residual"]
+print("largest absolute residual:", round(float(abs(residual).max()), 4))
+print("same fit after loading:", np.allclose(saved_fit.fitted_data, fit.fitted_data))
 
-# Read the files with other tools: NetCDF for arrays, CSV for parameters.
-saved_spectra = xr.open_dataset("results_example/optimization_results/my_data/elements/decay.nc")
-saved_parameters = pd.read_csv("results_example/optimized_parameters.csv")
-print("decay.nc:", dict(saved_spectra.amplitudes.sizes))
-print("optimized_parameters.csv:", list(saved_parameters.columns))
+# Read individual files with xarray and pandas.
+saved = xr.load_dataset("results_example/optimization_results/my_data/elements/decay.nc")
+parameters_table = pd.read_csv("results_example/optimized_parameters.csv")
+print("spectra on disk:", dict(saved.amplitudes.sizes))
+print("rates on disk:", parameters_table["value"].round(4).tolist())
