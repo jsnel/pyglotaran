@@ -13,7 +13,7 @@ with the ones in the guide.
 ## Work through a notebook
 
 For a step-by-step analysis with plots, follow the
-[notebook installation instructions](installation.md), then open the
+[notebook installation instructions](installation.md#add-plotting-and-jupyterlab), then open the
 {doc}`notebook tutorial <notebooks/getting_started/getting_started>`.
 You'll fit a model in which one state feeds the next and learn how to keep
 a record of each fit.

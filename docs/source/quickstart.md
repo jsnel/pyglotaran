@@ -21,8 +21,8 @@ That gives you a way to check the answer.
 uv run fit_and_reload.py
 ```
 
-If you've already [installed pyglotaran](installation.md) in an active
-environment, you can use `python fit_and_reload.py` instead.
+If you've already [installed pyglotaran](installation.md#install-pyglotaran-for-your-own-scripts)
+in an active environment, you can use `python fit_and_reload.py` instead.
 
 The script prints the following results. The last digits may vary slightly.
 

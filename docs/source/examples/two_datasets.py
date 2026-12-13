@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.13,<3.15"
-# dependencies = ["pyglotaran>=0.8"]
+# dependencies = ["pyglotaran==0.8.0"]
 # ///
 """Fit two datasets of the same sample together, with shared rates and spectra."""
 

@@ -41,7 +41,7 @@ whether to revisit the model.
 
 ## Where to go next
 
-- **I want to work in a notebook.** [Install the plotting tools](installation.md)
+- **I want to work in a notebook.** [Install the plotting tools](installation.md#add-plotting-and-jupyterlab)
   and follow the {doc}`notebook tutorial <notebooks/getting_started/getting_started>`.
 - **I have measurements.** [Prepare your data](user_documentation/data.md),
   then follow the [guides](user_documentation/index.md) to fit a model.

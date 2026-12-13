@@ -1,95 +1,108 @@
-```{highlight} shell
-
-```
-
 # Installation
 
-## Prerequisites
+Choose what you want to run. The [Quickstart](quickstart.md) needs just
+**uv**. For your own scripts, create a Python environment below. For the
+[notebook tutorial](get_started.md#work-through-a-notebook), add the plotting
+tools to that environment.
 
-- Python 3.13 or 3.14
-- (Recommended) [uv] installed and on the path.
-- Basic familiarity with command-line interfaces.
+These instructions use pyglotaran **0.8.0** with Python **3.13 or 3.14**.
+In Python you import the package as `glotaran`.
 
-## Recommended installation method: using uv
+## Run a downloaded example
 
-It appears the Python community is quickly converging to uv as the preferred way to install Python and Python packages across all platforms, so this is what we will be recommending.
-They have an excellent [getting started](https://docs.astral.sh/uv/getting-started) guide available, which explains how to [set it up](https://docs.astral.sh/uv/getting-started/installation).
-
-If you go down this route, note that uv can also be used to install Python itself, so you don't have to install it separately.
-
-1. Install `uv`: follow the getting started guide (linked above) to set it up for your platform.
-
-2. Use `uv` to install Python (if not already installed):
-
-   ```shell
-   uv python install 3.14
-   ```
-
-   pyglotaran supports Python 3.13 and 3.14. `uv python install` without a version installs the latest Python, which can be newer than pyglotaran supports.
-
-3. Create a virtual environment and activate it:
-
-   ```shell
-   uv venv --python 3.14
-   source .venv/bin/activate  # On Unix or macOS
-   .venv\Scripts\activate  # On Windows (both cmd.exe and PowerShell)
-   ```
-
-4. Install pyglotaran:
-
-   ```shell
-   uv pip install pyglotaran
-   ```
-
-   This is all the [quickstart](quickstart.md) needs.
-
-5. To plot results in a notebook, as in the {doc}`getting started guide <notebooks/getting_started/getting_started>`, also install pyglotaran-extras and JupyterLab. pyglotaran 0.8 needs pyglotaran-extras 0.8, which is not released yet. Until it is, install pyglotaran-extras from its repository (this needs [git]):
-
-   ```shell
-   uv pip install git+https://github.com/glotaran/pyglotaran-extras.git jupyterlab
-   ```
-
-   `uv pip install pyglotaran-extras` installs version 0.7.5, which cannot read the results of pyglotaran 0.8.
-
-:::{note}
-If you use PowerShell you may have to set your LocalMachine's Execution Policy to RemoteSigned to be able to run scripts.
-To do so, start a new PowerShell session as Administrator and run the following command:
+[Install uv](https://docs.astral.sh/uv/getting-started/installation/),
+then open a new terminal. On Windows you can use PowerShell. On macOS
+or Linux use Terminal. Type the following command and press Enter.
 
 ```shell
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope LocalMachine
+uv --version
 ```
 
-This makes sure that local scripts are not required to be signed, but still prevents running scripts from the internet.
-:::
+If you see a version number, you're ready. Download
+{download}`fit_and_reload.py <examples/fit_and_reload.py>` to an empty
+folder, open a terminal **in that folder** and run
+
+```shell
+uv run fit_and_reload.py
+```
+
+uv reads the Python version range and package requirement at the top
+of the script and sets up an isolated environment for it.
+[Compare the output with the Quickstart](quickstart.md#run-the-script).
+
+## Install pyglotaran for your own scripts
+
+In a new folder for your analysis, run these two commands once.
+
+```shell
+uv venv --python 3.14
+uv pip install --python .venv "pyglotaran==0.8.0"
+```
+
+The first command creates a folder called `.venv` containing a private
+Python environment. The second installs pyglotaran into that environment.
+You can use its Python directly without activating it.
+
+**Windows (PowerShell or Command Prompt)**
+
+```powershell
+.\.venv\Scripts\python.exe -c "import glotaran; print(glotaran.__version__)"
+```
+
+**macOS or Linux**
+
+```shell
+.venv/bin/python -c "import glotaran; print(glotaran.__version__)"
+```
+
+You should see `0.8.0`. To run your own script, replace `-c` and the
+quoted command after it with the file name, for example `analysis.py`.
+In an editor, select this same Python as the interpreter.
+
+## Add plotting and JupyterLab
+
+For the {doc}`notebook tutorial <notebooks/getting_started/getting_started>`,
+first create the environment above. Install [Git](https://git-scm.com/downloads)
+if you don't already have it. Run the following in the same folder.
+
+```shell
+uv pip install --python .venv "pyglotaran==0.8.0" "git+https://github.com/glotaran/pyglotaran-extras.git@82244d742db9de5dc8a7f009c59d454ece8fb073" jupyterlab
+```
+
+The long identifier selects the [revision of pyglotaran-extras](https://github.com/glotaran/pyglotaran-extras/commit/82244d742db9de5dc8a7f009c59d454ece8fb073)
+tested with this tutorial. The 0.7.5 release of the plotting package
+expects the older result format and lacks the `convert` function used here.
+
+Start JupyterLab from your analysis folder. It opens in your browser.
+
+**Windows**
+
+```powershell
+.\.venv\Scripts\python.exe -m jupyterlab
+```
+
+**macOS or Linux**
+
+```shell
+.venv/bin/python -m jupyterlab
+```
+
+## If something goes wrong
+
+- **`uv` is unknown.** Reopen the terminal after installation and try
+  `uv --version` again.
+- **Python can't find the script.** Check that the terminal is in the
+  folder containing the downloaded `.py` file. Use `dir` on Windows
+  or `ls` on macOS and Linux to list the files.
+- **`ModuleNotFoundError` in a notebook.** Run `import sys` followed by
+  `print(sys.executable)` in a cell. Check that the path points into
+  `.venv` in your analysis folder. If it doesn't, choose the matching
+  kernel in JupyterLab.
+- **Python can't import `pyglotaran_extras.compat`.** Check the notebook
+  environment, install the plotting revision above and restart the kernel.
 
 ## From sources
 
-### Prerequisites
-
-- [git] installed
-
-Follow the steps outlined above to setup a virtual environment and activate it.
-
-```console
-$ uv pip install git+https://github.com/glotaran/pyglotaran.git
-```
-
-For updating pyglotaran, just re-run the command above.
-
-If you prefer to manually download the source files, you can find them on [Github]. Alternatively you can clone them with [git] (preferred):
-
-```console
-$ git clone https://github.com/glotaran/pyglotaran.git
-```
-
-Within a terminal, navigate to directory where you have unpacked or cloned the code and enter
-
-```console
-$ uv pip install -e .[full]
-```
-
-For updating, simply download and unpack the newest version (or run `$ git pull` in pyglotaran directory if you used [git]) and re-run the command above.
-
-[git]: https://git-scm.com/
-[github]: https://github.com/glotaran/pyglotaran
-[uv]: https://docs.astral.sh/uv/
+For an editable installation of the development version, follow the
+[contributor instructions](dev_docs/contributing.md#get-started).
+The development branch can differ from 0.8.0.

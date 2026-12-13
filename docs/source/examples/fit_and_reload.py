@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.13,<3.15"
-# dependencies = ["pyglotaran>=0.8"]
+# dependencies = ["pyglotaran==0.8.0"]
 # ///
 """Fit a simulated dataset with pyglotaran, save the result and load it again."""
 
