@@ -25,8 +25,7 @@ amplitudes: [1.0, 0.5]
     format_name="yml_str",
 )
 
-columns = ["label", "value", "expression", "minimum", "maximum", "non_negative", "vary"]
-print(parameters.to_dataframe()[columns].to_string(index=False))
+print(parameters.to_dataframe()[["label", "value", "vary"]].to_string(index=False))
 
 # One parameter, by its label.
 width = parameters.get("irf.width")
@@ -35,11 +34,11 @@ print("irf.width:", width.value, width.minimum, width.maximum, width.vary)
 # Change a starting value or fix a parameter before a fit.
 parameters.get("rates.fast").value = 3.0
 parameters.get("amplitudes.2").vary = False
+parameters.update_parameter_expression()
 
 # A table file keeps every field; YAML can be loaded but not saved.
 save_parameters(parameters, "parameters_example.csv", allow_overwrite=True)
 reloaded = load_parameters("parameters_example.csv")
-print("reloaded labels:", reloaded.labels)
 print("rates.fast:", reloaded.get("rates.fast").value)
 print("amplitudes.2 varies:", reloaded.get("amplitudes.2").vary)
 print(

@@ -1,77 +1,129 @@
-# Parameters
+# Choose parameters
 
-Parameters hold the starting values of a fit. The scheme refers to a parameter by its label.
+If a signal drops to about 37% of its initial value in 10 ps, a good first
+guess for a single decay rate is 1 / 10 ps = 0.1 per picosecond. The fit
+can improve that guess. If you measured the timing of the pulse separately,
+you might want to keep it fixed.
+
+A **parameter** gives a number a name and tells the fit whether it can
+change. Download {download}`parameters.py <../examples/parameters.py>` and
+run `uv run parameters.py` to try the options below. It writes
+`parameters_example.csv` in the current folder, replacing any previous copy.
 
 ## Define parameters
 
-A YAML parameter file is a mapping of groups. A group is a list of parameters, and a parameter is a value, or a list with an optional label, the value and an optional mapping of options.
-
-Script: {download}`parameters.py <../examples/parameters.py>`
+The script reads this YAML text directly. You can also save the text between
+the triple quotes as `parameters.yml` and call `load_parameters("parameters.yml")`.
 
 ```{literalinclude} ../examples/parameters.py
 :language: python
 :start-at: from glotaran.io import load_parameters
+:end-before: print(parameters.to_dataframe
 ```
 
-The script prints:
+Read one entry at a time.
 
-```text
-       label  value                expression  minimum  maximum  non_negative  vary
-  rates.fast    2.0                       NaN     0.00      inf         False  True
-  rates.slow    0.1                       NaN     -inf      inf          True  True
- rates.total    2.1 $rates.fast + $rates.slow     -inf      inf         False False
-  irf.center    0.5                       NaN     -inf      inf         False False
-   irf.width    0.1                       NaN     0.01      1.0         False  True
-amplitudes.1    1.0                       NaN     -inf      inf         False  True
-amplitudes.2    0.5                       NaN     -inf      inf         False  True
-irf.width: 0.1 0.01 1.0 True
-reloaded labels: ['amplitudes.1', 'amplitudes.2', 'irf.center', 'irf.width', 'rates.fast', 'rates.slow', 'rates.total']
-rates.fast: 3.0
-amplitudes.2 varies: False
-rates.total: 3.1 = $rates.fast + $rates.slow
-```
+- `fast` starts at 2.0. The optimizer can change it down to a minimum of 0.
+- `center` stays at 0.5 because `vary: false` fixes it.
+- `width` starts at 0.1 and can move between 0.01 and 1.
+- `total` follows the sum of the two rates. The expression replaces the
+  placeholder 0 with 2.1 when the parameters load. The calculation is optional. It shows how one parameter
+  can depend on two others.
 
 ## Labels
 
-The label of a parameter is the label of its group and its own label, joined by `.`: `rates.fast`, `irf.center`. A parameter without a label gets its position in the list, counted from 1: `amplitudes.1`, `amplitudes.2`. A label consists of ASCII letters, digits, `_` and `.`.
+Use the group name and the entry name together in the scheme.
+For example, `irf.width` means `width` in the `irf` group. Without an
+entry name, pyglotaran uses the position in the list, starting at **1**.
+That's why `amplitudes.2` starts at 0.5.
+
+The [sequential scheme](scheme.md) uses `rates.1` and `rates.2`. If you
+use the named rates above, change those two entries in the scheme to
+`rates.fast` and `rates.slow`. The fit uses the parameters it needs and
+ignores unused entries.
+
+Labels can contain ASCII letters, digits, underscores and dots. Some names
+are reserved, including `parameters` and `iteration`.
 
 ## Options
 
-| Option | Meaning | Default |
+| YAML option | What it does | Default |
 | --- | --- | --- |
-| `vary` | Optimize the parameter. With `false` it keeps its value | `true` |
-| `min`, `max` | Bounds of the value | none |
-| `non-negative` | Keep the value positive by optimizing its logarithm | `false` |
-| `expr` | Compute the value from other parameters, referred to as `$label` | none |
+| `vary` | Let the fit adjust the value. | `true` |
+| `min`, `max` | Set lower and upper bounds. Start inside these bounds. | Unbounded |
+| `non-negative` | Fit the logarithm of the value. Use a positive starting value. | `false` |
+| `expr` | Compute the value from other parameters. Write `$` before each label. | None |
+| `standard-error` | Store a previous estimate of uncertainty. This does not constrain the fit. | Unknown |
 
-A parameter with an expression is not optimized; its value follows the parameters it refers to. The value is computed when the parameters are loaded and during a fit. After you change `value` in code, the expression keeps its old value until `parameters.update_parameter_expression()` is called; in the script, `rates.total` shows the new value because it was loaded again from the file.
+In 0.8.0 you can also spell these options `minimum`, `maximum`,
+`non_negative`, `expression` and `standard_error`.
+For an explanation of errors on a logarithmic scale, see
+[What to check after a fit](fit.md#what-to-check-after-a-fit).
 
-With `non-negative: true` the `standard_error` after a fit is the error of the logarithm of the value; [Run a fit](fit.md#what-to-check-after-a-fit) shows how to convert it.
-
-A mapping of options as the last item of a group applies to every parameter of the group:
+To give a whole group the same setting, put a mapping at the end of the list.
 
 ```yaml
 rates:
   - [fast, 2.0]
   - [slow, 0.1]
-  - { non-negative: true }
+  - {non-negative: true}
 ```
 
-```{warning}
-An option that is not in this table is ignored without a message. With a misspelled option, such as `{vari: false}`, the parameter stays free.
-```
+:::{warning}
+A typo can silently change your fit. For example, `{vari: false}` leaves
+the parameter free. Check the `vary` column before starting a long fit.
+:::
 
 ## Parameters in code
 
-`parameters.get(label)` returns one parameter with the fields `value`, `minimum`, `maximum`, `vary`, `non_negative`, `expression` and, after a fit, `standard_error`. `parameters.to_dataframe()` returns all of them as a table. Changing `value` or `vary` before a fit changes the starting point; `scheme.optimize` copies the parameters and returns the optimized ones in `result.optimized_parameters`.
+```{literalinclude} ../examples/parameters.py
+:language: python
+:start-at: print(parameters.to_dataframe
+:end-before: "# A table file"
+```
 
-A fit ignores parameters that the scheme does not use.
+`get` returns one parameter. `to_dataframe` lets you inspect them all.
+When you change a value yourself, call `update_parameter_expression()` to
+refresh any calculations that depend on it. During a fit, pyglotaran does
+this for you.
+
+**Predict the result.** After changing `rates.fast` to 3.0, what should
+`rates.total` be? Check the last line after saving and reopening the file.
 
 ## Files
 
-| Format | Load | Save |
-| --- | --- | --- |
-| `yml`, `yaml` | yes | no |
-| `csv`, `tsv`, `xlsx`, `ods` | yes | yes |
+```{literalinclude} ../examples/parameters.py
+:language: python
+:start-at: save_parameters(parameters
+```
 
-A table file has one row for each parameter with the columns `label` and `value`, and optionally `standard_error`, `expression`, `minimum`, `maximum`, `non_negative` and `vary`. To continue from a fit, save `result.optimized_parameters` as a table and load it as the starting values of the next fit.
+The first table shows the original values. The last three lines come from
+the saved file.
+
+```text
+       label  value  vary
+  rates.fast    2.0  True
+  rates.slow    0.1  True
+ rates.total    2.1 False
+  irf.center    0.5 False
+   irf.width    0.1  True
+amplitudes.1    1.0  True
+amplitudes.2    0.5  True
+irf.width: 0.1 0.01 1.0 True
+rates.fast: 3.0
+amplitudes.2 varies: False
+rates.total: 3.1 = $rates.fast + $rates.slow
+```
+
+The total changed to 3.1 even though its `vary` flag is `False`. The
+optimizer cannot adjust a calculated parameter independently.
+
+You can **read** YAML (`.yml` or `.yaml`) and **read and write** tables
+(`.csv`, `.tsv`, `.xlsx` or `.ods`). Each table row needs a `label` and
+a `value`. Optional columns are `standard_error`, `expression`, `minimum`,
+`maximum`, `non_negative` and `vary`.
+
+When you [run a fit](fit.md), `scheme.optimize` works on a copy of the
+starting parameters. To start another fit from the estimates, use
+`result.optimized_parameters`. You can save them with `save_parameters`
+just like the starting values.
