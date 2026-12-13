@@ -5,9 +5,10 @@ description: >
   Global analysis of a simulated sequential decay of three compartments, used in the getting
   started guide of pyglotaran.
 data_description: >
-  Simulated data from glotaran.testing.simulated_data.sequential_spectral_decay: 2100 time
-  points from -1 to 19.99, 72 spectral points from 600 to 699.4, a Gaussian instrument
-  response function and noise with a standard deviation of 0.01.
+  A pulse excites s1, followed by transfer to s2, transfer to s3 and loss.
+  The simulated measurement has 2100 times from -1 to 19.99 ps and 72 wavelengths
+  from 600 to 699.4 nm. The spectra peak at 620, 645 and 675 nm. The Gaussian
+  response has a width of 0.1 ps. Noise standard deviation 0.01, random seed 42.
 creators:
   - name: The pyglotaran developers
     orcid:
