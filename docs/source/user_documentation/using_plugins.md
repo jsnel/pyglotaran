@@ -1,67 +1,87 @@
-# Plugins
+# Which files and models can I use?
 
-To be as flexible as possible `pyglotaran` uses a plugin system to handle new `Models`, `DataIo` and `ProjectIo`.
-Those plugins can be defined by `pyglotaran` itself, the user or a 3rd party plugin package.
+If a colleague sends an `.sdt` file, can pyglotaran read it? Can you save
+a processed copy in the same format? A **plugin** adds support for a file
+format or a model element. pyglotaran 0.8.0 includes several plugins and
+loads them when you import the package.
 
-## Builtin plugins
+## Built-in plugins
 
-### Models
+Most of the time you just call [`load_dataset`](data.md) or
+[`load_scheme`](scheme.md). The file extension usually tells pyglotaran
+which plugin to use.
 
-- {class}`KineticSpectrumModel`
-- {class}`KineticImageModel`
+| What you have | Built-in support |
+| --- | --- |
+| A measurement | Read and write NetCDF (`nc`) and Glotaran ASCII (`ascii`). Read SDT (`sdt`). |
+| A parameter table | Read and write `csv`, `tsv`, `xlsx` and `ods`. |
+| A YAML file | Read and write schemes and results. Read parameters. |
 
-% TODO: Autogenerate support tables and use them for Io Plugin instead of bullet lists.
+The CSV plugin reads **parameter tables**. To turn a CSV measurement
+into a dataset, follow the [data guide](data.md).
 
-### Data Io
+### Check your installation
 
-Plugins reading and writing data to and from {xarraydoc}`Dataset` or {xarraydoc}`DataArray`.
+Run these commands in the Python environment you use for your analysis.
 
-- {class}`AsciiDataIo`
-- {class}`NetCDFDataIo`
-- {class}`SdtDataIo`
+```python
+from glotaran.io import data_io_plugin_table, project_io_plugin_table
 
-### Project Io
+print(data_io_plugin_table())
+print(project_io_plugin_table())
+```
 
-Plugins reading and writing, {class}`Model`,:class:`Schema`,:class:`ParameterGroup` or {class}`Result`.
+The first table covers measurement files. The second covers parameters,
+schemes and results. A `*` means the operation is supported. A `/` means
+it is unavailable. For `sdt` you should see `*` under `load_dataset` and
+`/` under `save_dataset`. You can save the processed data as NetCDF.
 
-- {class}`YmlProjectIo`
-- {class}`CsvProjectIo`
-- {class}`FolderProjectIo`
+For help with the arguments of a reader, ask for that format and method.
+
+```python
+from glotaran.io import show_data_io_method_help
+
+show_data_io_method_help("sdt", "load_dataset")
+```
+
+For example, the SDT reader accepts an `index` if your file lacks
+wavelength coordinates. Check the units against your instrument settings.
+
+### Model elements
+
+In 0.8.0, compose a [scheme](scheme.md) from elements such as `kinetic`
+and `spectral`. To list the element types available in this environment,
+use the element registry. Its function still has `model` in its name.
+
+```python
+from glotaran.plugin_system.element_registration import model_plugin_table
+
+print(model_plugin_table(plugin_names=True))
+```
+
+Use the short type name, for example `type: kinetic`, in the scheme.
+If you are converting a 0.7 model, see the [migration guide](../migrating_from_0_7.md).
 
 ## Reproducibility and plugins
 
-With a plugin ecosystem there always is the possibility that multiple plugins try register under the same format/name.
-This is why plugins are registered at least twice. Once under the name the developer intended and secondly
-under their full name (full import path).
-This allows to ensure that a specific plugin is used by manually specifying the plugin,
-so if someone wants to run your analysis the results will be reproducible even if they have conflicting plugins installed.
-You can gain all information about the installed plugins by calling the corresponding `*_plugin_table` function with both
-options (`plugin_names` and `full_names`) set to true.
-To pin a used plugin use the corresponding `set_*_plugin` function with the intended name (`format_name`/`model_name`)
-and the full name (`full_plugin_name`) of the plugin to use.
-
-If you wanted to ensure that the pyglotaran builtin plugin is used for `sdt` files you could add the following lines
-to the beginning of your analysis code.
+Two installed plugins can ask for the same short name. If you see a
+conflict warning, list the full names and choose which plugin to use
+**before loading the data**. For example, to select the built-in SDT
+reader, run this after importing `data_io_plugin_table` above.
 
 ```python
 from glotaran.io import set_data_plugin
+
+print(data_io_plugin_table(plugin_names=True, full_names=True))
 set_data_plugin("sdt", "glotaran.builtin.io.sdt.sdt_file_reader.SdtDataIo_sdt")
 ```
 
-### Models
+`plugin_names=True` adds a column identifying the implementation.
+`full_names=True` also lists registrations under their complete names.
+Copy the full name from the table in your environment.
 
-The functions for model plugins are located in `glotaran.model` and called `model_plugin_table` and `set_model_plugin`.
-
-### Data Io
-
-The functions for data io plugins are located in `glotaran.io` and called `data_io_plugin_table` and `set_data_plugin`.
-
-### Project Io
-
-The functions for project io plugins are located in `glotaran.io` and called `project_io_plugin_table` and `set_project_plugin`.
-
-## 3rd party plugins
-
-Plugins not part of `pyglotaran` itself.
-
-- Not yet, why not be the first? Tell us about your plugin and we will feature it here.
+For a scheme, result or parameter format, use `project_io_plugin_table`
+and `set_project_plugin` from `glotaran.io`. For an element, use
+`model_plugin_table` and `set_model_plugin` from
+`glotaran.plugin_system.element_registration`. Keep the selection in your
+analysis script and record the plugin versions so a colleague can repeat it.
