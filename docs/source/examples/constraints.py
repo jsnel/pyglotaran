@@ -55,55 +55,30 @@ def fit(clp_constraints: str = "", experiment_fields: str = "") -> xr.DataArray:
         format_name="yml_str",
     )
     result = scheme.optimize(parameters, {"my_data": dataset}, verbose=False)
-    rates = [round(float(p.value), 3) for p in result.optimized_parameters.all()]
-    print(f"  rates: {rates}")
     return result.optimization_results["my_data"].elements["decay"].amplitudes
 
 
-def report(spectra: xr.DataArray) -> None:
-    s1, s2 = spectra.sel(compartment="s1"), spectra.sel(compartment="s2")
-    print(
-        f"  largest amplitude of s1 above 660: {float(abs(s1.sel(spectral=slice(661, 700))).max()):.4f}"
-    )
-    ratio = s2.sel(spectral=slice(600, 612)) / s1.sel(spectral=slice(600, 612))
-    print(f"  s2 / s1 up to 612: {float(ratio.min()):.3f} to {float(ratio.max()):.3f}")
-    print(f"  area of s1 / area of s2: {float(s1.sum() / s2.sum()):.3f}")
-
-
-print(f"simulated: s1 is zero above 660, s2 / s1 is 0.5 up to 612, area ratio {area_ratio:.3f}")
-
-print("without constraints")
-report(fit())
-
-print("zero constraint")
-report(
-    fit(
-        clp_constraints="""
+# Fit the same noisy data four times. Change just one assumption at a time.
+free = fit()
+zero = fit(
+    clp_constraints="""
     clp_constraints:
       - type: zero
         target: s1
-        interval: [[661, 700]]
+        interval: [661, 700]
 """
-    )
 )
-
-print("relation")
-report(
-    fit(
-        experiment_fields="""
+related = fit(
+    experiment_fields="""
     clp_relations:
       - source: s1
         target: s2
         parameter: 0.5
-        interval: [[600, 612]]
+        interval: [600, 612]
 """
-    )
 )
-
-print("equal area penalty")
-report(
-    fit(
-        experiment_fields=f"""
+penalized = fit(
+    experiment_fields=f"""
     clp_penalties:
       - type: equal_area
         source: s1
@@ -111,5 +86,21 @@ report(
         parameter: {area_ratio:.4f}
         weight: 0.1
 """
-    )
 )
+
+print("Largest absolute s1 amplitude above 660 nm")
+for label, spectra in [("free", free), ("zero", zero)]:
+    tail = spectra.sel(compartment="s1", spectral=slice(661, 700))
+    print(f"  {label}: {float(abs(tail).max()):.4f}")
+
+print("Range of s2 / s1 from 600 to 612 nm")
+for label, spectra in [("free", free), ("relation", related)]:
+    band = spectra.sel(spectral=slice(600, 612))
+    ratio = band.sel(compartment="s2") / band.sel(compartment="s1")
+    print(f"  {label}: {float(ratio.min()):.3f} to {float(ratio.max()):.3f}")
+
+print(f"Area of s1 / area of s2 (target {area_ratio:.4f})")
+for label, spectra in [("free", free), ("penalty", penalized)]:
+    areas = spectra.sum("spectral")
+    ratio = areas.sel(compartment="s1") / areas.sel(compartment="s2")
+    print(f"  {label}: {float(ratio):.5f}")
