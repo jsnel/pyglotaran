@@ -124,8 +124,12 @@ Read the scheme in two parts.
   The other state decays independently.
 - **`experiments`** connects the model to the data. The experiment
   `my_experiment` has one dataset, `my_data`. It uses the `decay` element.
-  Its *activation* describes the pulse. Here both populations start at 1
-  at time zero and the pulse is treated as instantaneous.
+  Its *activation* describes an instantaneous pulse at time zero.
+
+Why write `1` for both `s1` and `s2`? These numbers set **relative shares**.
+The model divides each by their sum. Each state starts with half of the
+excited population, 1 / (1 + 1) = 0.5. How much signal each state produces
+also depends on its spectrum.
 
 ### 3. Choose starting values
 
