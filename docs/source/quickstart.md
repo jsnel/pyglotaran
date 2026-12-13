@@ -44,6 +44,41 @@ is 1 divided by the rate. After one lifetime about 37% of the original
 population remains. Here the lifetimes are about 1.7 ps and 10 ps.
 One picosecond (ps) is one trillionth of a second.
 
+## Does the model fit the data?
+
+Look at the left panel below. Time runs **up** the page. At the bottom,
+just after the pulse, two bands are bright. Follow each band upwards.
+Which one is still visible after 5 ps?
+
+```{figure} images/png/quickstart_maps.png
+:alt: Data and fit show a short band at 630 nm and a longer one at 670 nm. Neither band is visible in the residuals.
+:width: 100%
+
+The first two maps use the same colour scale. The right map shows much
+smaller differences, with white near zero.
+```
+
+The band at 670 nm lasts longer, as you would expect for the smaller rate.
+The fit in the middle panel reproduces both bands.
+
+At each point, subtract the fit from the data. What's left is the
+**residual**. A positive residual means the model predicts too little
+signal. In this example the residuals look like noise. If a band were still
+visible on the right, we'd want to know what the model had missed.
+
+The **root mean square error** (RMSE) gives a typical size for these
+differences. The printed value of 0.0100 is close to the noise level we
+put in, 0.01. On real data, a small error alone can't tell you whether
+you chose the right physical model.
+
+:::{note}
+You may also see an RMSE of 0.0099 for `my_data`. The dataset calculation
+averages the squared residuals over all 6,231 measurements. The overall
+fit accounts for the two rates and 62 fitted amplitudes (two signal
+strengths at each of 31 wavelengths), so it divides by 6,167 instead.
+Both calculations then take the square root.
+:::
+
 ## How the script works
 
 The code below comes from the download. You can read along without typing

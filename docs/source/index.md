@@ -12,8 +12,17 @@ you estimates of the rates and a way to see where the model misses the data.
 
 [**Fit two decays and inspect the result**](quickstart.md) with pyglotaran 0.8.0.
 The example makes its own data, so you can check the answer against the two
-rates used to generate them. You need [uv](installation.md) and a terminal.
-You can follow the explanation here even if you don't run the script.
+rates used to generate them. You can follow the explanation without
+running the script, or run it with [uv](installation.md) in a terminal.
+
+```{figure} images/png/quickstart_traces.png
+:alt: Two traces start near 1. After 5 ps the signal is about 0.05 at 630 nm and 0.61 at 670 nm.
+:width: 100%
+
+Two wavelengths from the Quickstart. The dots are simulated measurements,
+the lines are the fit. Compare the signals five picoseconds after the pulse
+(dashed line).
+```
 
 ## What does the fit tell you?
 
