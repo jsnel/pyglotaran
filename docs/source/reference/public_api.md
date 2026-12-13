@@ -1,40 +1,12 @@
 # Public API and file formats
 
-```{warning}
-This page is a draft of the 1.0 contract. It describes pyglotaran 0.8.0 as released. Before 1.0 no stability guarantee applies, and the section "Open before 1.0" at the end of this page lists what can still change.
-```
+This reference describes **pyglotaran 0.8.0**. Install `pyglotaran` and
+import it as `glotaran`. If this is your first analysis, the
+[Quickstart](../quickstart.md) walks through a complete fit.
 
-This page lists what an application built on pyglotaran can rely on: the Python names to import, the files pyglotaran reads and writes, and the rules for changing them. It is written for authors of notebooks and scripts, of graphical interfaces, and of tools in other languages that run pyglotaran as their computation engine.
-
-The package is installed as `pyglotaran` and imported as `glotaran`.
-
-## What is public
-
-Public are:
-
-- the names in the tables on this page, imported from the module given there, with their documented arguments and attributes;
-- the file formats described under [Files](#files);
-- the `type` names and field names of a scheme, as given by the [JSON Schema](#json-schema-of-the-scheme).
-
-Everything else is internal and can change in any release. This includes:
-
-- `glotaran.optimization`, except the result classes listed under [Results](#results);
-- `glotaran.utils`, except `create_model_scheme_json_schema`;
-- `glotaran.model`, except the classes in the tables on this page;
-- `glotaran.plugin_system`; use the functions re-exported by `glotaran.io`;
-- `glotaran.deprecation`, except `GlotaranApiDeprecationWarning`, and `glotaran.testing`;
-- module paths below `glotaran.builtin`; a scheme selects elements and activations by their `type` name;
-- names that start with an underscore, and the `serialize_*` and `validate_*` methods of the pydantic models.
-
-## Stability rules
-
-These rules are proposed for 1.0 and later.
-
-- Versions follow [Semantic Versioning](https://semver.org). A change that breaks the public API or a file format needs a new major version.
-- A public name that is deprecated keeps working until the next major version and emits `GlotaranApiDeprecationWarning`. The changelog names the replacement.
-- A file written by a 1.x release loads in every later 1.x release.
-- New optional fields, element types and result arrays can be added in a minor release. A file that uses them does not load in an older release: experiments, datasets, elements and results reject unknown fields.
-- Numerical results can differ within floating-point tolerance between versions of pyglotaran, NumPy and SciPy. A [project record](../user_documentation/project.md) stores the versions that were used.
+- [Load inputs](#reading-and-writing) and [run a fit](#scheme-and-fit).
+- [Read a result](#results) and [check errors and warnings](#errors-and-warnings).
+- Look up [dataset dimensions](#data) or [file layouts](#files).
 
 ## Workflow
 
@@ -347,23 +319,16 @@ The covariance matrix and the Jacobian are not saved; `optimized_parameters.csv`
 
 A project folder holds `project.gta`, one record folder for each fit in `results/` and one folder for each export in `exports/`. `record.yml` and `export.yml` carry `schema_version: 1`. A record folder holds the scheme, the parameters and the histories of a fit, without data or result arrays; `Project.recompute` needs the input data again. An export is a result folder with `export.yml` and a copy of `project.gta` added, and includes the input data. [Projects](../user_documentation/project.md) describes the files.
 
-## Open before 1.0
+(what-is-public)=
+(stability-rules)=
+(open-before-1-0)=
+## Version compatibility
 
-These points are decided before the contract is frozen.
+Use the import paths and spellings on this page for 0.8.0. Interfaces
+can change before 1.0. Record the versions of pyglotaran, NumPy and SciPy
+along with your inputs. Numerical results can vary slightly across
+versions. A [project record](../user_documentation/project.md) captures
+the versions for you.
 
-1. **Import locations.** `OptimizationResult`, `OptimizerSettings`, `OptimizationHistory`, `ExperimentModel`, `DataModel`, `ModelLibrary`, `Element`, `RecordReference`, `FitComparison`, the error classes and `create_model_scheme_json_schema` are imported from implementation modules. Re-exporting them from `glotaran.project`, `glotaran.model`, `glotaran.optimization` and `glotaran.io` gives each public name one stable location.
-2. **Extent of the public API.** The other names exported by `glotaran.io` (`prepare_time_trace_dataset`, `load_datasets`, `get_dataloader`, `get_datasaver`, `get_project_io_method`, the `show_*_help` functions), the remaining methods of `Parameters` and `Parameter`, and `glotaran.testing.simulated_data` are public or internal. Importing `glotaran.testing.simulated_data.sequential_spectral_decay` or `parallel_spectral_decay` runs a fit and prints its iteration table.
-3. **Version of the result format.** `result.yml` has no format version; only `optimization_info.glotaran_version` identifies the writer.
-4. **Unnamed arrays.** `fitted_data.nc`, `clp.nc` and `matrix.nc` store their array under xarray's placeholder name `__xarray_dataarray_variable__`.
-5. **Missing values in parameter tables.** A parameter without expression or standard error is written as the text `None`.
-6. **Covariance matrix.** A loaded result has no covariance matrix, so parameter correlations are lost on saving.
-7. **Names.** Element and activation types use hyphens (`coherent-artifact`, `multi-gaussian`), the penalty type uses an underscore (`equal_area`), and the activation field `reciproke_global_axis` is misspelled.
-8. **Errors.** The exception classes have no common base class, and a model issue has a message but no code or location in the scheme. `GlotaranDefinitionError` is defined and never raised. Malformed input raises built-in exceptions: `KeyError` for a dataset without the model dimension and for a dataset model that names an element missing from the library, `AttributeError` for a dataset without the variable `data`, `StopIteration` for data with one dimension, and `ValueError` for a `weight` of another shape.
-9. **Input that is accepted without a message.** An unknown top-level key of a scheme file is ignored, and a missing `library` or `experiments` raises `KeyError`. An unknown option of a parameter is ignored, so `{ vari: false }` leaves the parameter free. A dataset passed to `optimize` under a label that the scheme does not use is ignored. `residual_function` of a dataset is accepted and not used. A dataset with `global_elements` ignores the `clp_constraints` of its elements and the `clp_relations` and `clp_penalties` of its experiment.
-10. **Fit outcome.** `success` is `True` for a fit that stopped at the limit of function evaluations and `False` for a dry run that returns valid arrays. `OptimizationInfo` has no field for the convergence flag of SciPy; only `summary.converged` in `record.yml` holds it. `termination_reason` is the message text of SciPy, without a code that a program can test.
-11. **Progress and cancelling.** A running fit reports progress only by printing SciPy's iteration table, from which `optimization_history.csv` is parsed, and can be stopped only with `KeyboardInterrupt`. Every fit replaces `sys.stdout` for the whole process, including its other threads.
-12. **Command line.** pyglotaran 0.8 has no command-line interface; a program in another language runs a Python script.
-13. **Parameters as YAML.** Parameters can be loaded from YAML but saved only as a table.
-14. **Checking input before a fit.** No function checks a scheme, the parameters and the data together without fitting. `dry_run=True` evaluates the model once and stops at the first problem. The values of the data are not checked. With a NaN in the data, a fit with free parameters ends with `success == False` and the reason `Residuals are not finite in the initial point.`; a fit in which every parameter is fixed returns `success == True` and a dry run returns without an error, both with `cost` NaN. With `residual_function: non_negative_least_squares` each of these raises `ValueError`.
-15. **JSON Schema and loader.** The JSON Schema rejects an unknown top-level key and a missing `library`, which the loader ignores or reports as `KeyError`. It accepts references to parameters and elements that do not exist, which the loader or the fit rejects, and datasets that lack or have extra fields required by their elements, which the loader rejects.
-16. **Saving options.** A result saved without `residuals` still writes `fitted_data.nc`, which `load_result` does not read. `input_data` in `data_filter` has no effect for data created in memory, and for data loaded from a file the saved result depends on a file outside the result folder.
+Developers considering longer-term compatibility can read the
+[draft API policy for 1.0](../dev_docs/public_api_draft.md).

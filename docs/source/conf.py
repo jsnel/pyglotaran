@@ -153,8 +153,8 @@ nbsphinx_execute_arguments = [
 
 # -- Plain text files for tools and AI assistants -------------------------
 
-# llms.txt lists the pages, llms-full.txt holds their source text. Left out are the generated
-# module reference (large, and the installed package has the same docstrings), the notebooks
+# llms.txt lists the pages, llms-full.txt holds their source text. Left out are the proposed 1.0
+# policy, the module reference (large, and the installed package has the same docstrings), the notebooks
 # (their source is JSON) and the page that keeps the old introduction URL. The example scripts
 # are appended, because the pages only include them.
 llms_txt_summary = (
@@ -164,6 +164,7 @@ llms_txt_summary = (
 llms_txt_exclude = [
     "api/*",
     "dev_docs/api_documentation",
+    "dev_docs/public_api_draft",
     "authors",
     "changelog",
     "introduction",
