@@ -10,194 +10,320 @@ import it as `glotaran`. If this is your first analysis, the
 
 ## Workflow
 
-A fit needs a scheme, parameters and one dataset for each dataset label in the scheme.
+Use these calls in a Python environment with pyglotaran 0.8.0. The paths
+refer to the files written by the [Quickstart](../quickstart.md).
 
 ```python
-from glotaran.io import load_dataset, load_parameters, load_scheme, save_result
+from pathlib import Path
 
-scheme = load_scheme("scheme.yml")
-parameters = load_parameters("parameters.yml")
-dataset = load_dataset("data.nc")
+from glotaran.io import load_dataset, load_parameters, load_scheme
 
-result = scheme.optimize(parameters, {"my_data": dataset})
+folder = Path("quickstart_result")
+scheme = load_scheme(folder / "scheme.yml")
+parameters = load_parameters(folder / "initial_parameters.csv")
+data = load_dataset(folder / "optimization_results" / "my_data" / "input_data.nc")
 
-result.optimization_info.success                # the optimizer returned without an error
-result.optimization_info.termination_reason     # why it stopped
-result.optimized_parameters.to_dataframe()      # values and standard errors
-result.optimization_results["my_data"].residuals
-
-save_result(result, "my_result/result.yml")
+result = scheme.optimize(parameters, {"my_data": data}, verbose=False)
+info = result.optimization_info
+fit = result.optimization_results["my_data"]
+print(info.termination_reason)
+print(result.optimized_parameters.to_dataframe()[["label", "value"]])
+print(fit.fitted_data.shape)
 ```
 
-An application that holds the scheme in memory passes it as YAML or JSON text, `load_scheme(text, format_name="yml_str")`, or as a dictionary, `Scheme.from_dict(dictionary)`.
+You should see a termination message, rates near 0.6 and 0.1 and a shape
+of `(201, 31)`. In the sections below, `result` refers to the whole fit,
+`info` to its statistics and `fit` to the result for one dataset.
 
 ## Python API
 
 ### Reading and writing
 
-| Name | Module | Purpose |
+Import these functions from `glotaran.io`. A loading function takes a path.
+A saving function takes the object followed by the destination.
+
+| Object | Read | Write |
 | --- | --- | --- |
-| `load_scheme`, `save_scheme` | `glotaran.io` | Read and write a scheme file |
-| `load_parameters`, `save_parameters` | `glotaran.io` | Read and write a parameter file |
-| `load_dataset`, `save_dataset` | `glotaran.io` | Read and write a data file as `xarray.Dataset` |
-| `load_result`, `save_result` | `glotaran.io` | Read and write a result folder |
-| `SavingOptions`, `SAVING_OPTIONS_DEFAULT`, `SAVING_OPTIONS_MINIMAL` | `glotaran.io` | Which result arrays to write and in which file formats |
+| [Scheme](#scheme-file) | `load_scheme` | `save_scheme` |
+| [Parameters](#parameter-files) | `load_parameters` | `save_parameters` |
+| [Measurement](#data-files) | `load_dataset` | `save_dataset` |
+| [Result](#result-folder) | `load_result` | `save_result` or `result.save` |
 
-Every `load_*` and `save_*` function takes the file path and an optional `format_name`; without it the format follows from the file extension. Without `allow_overwrite=True`, the `save_*` functions raise `FileExistsError` if the given path is an existing file or a folder that is not empty.
+Pass `format_name` to choose a plugin explicitly. Otherwise the file
+extension usually selects the format. For a result you can pass the folder
+or the path to `result.yml`.
 
-For a result, this check covers only the path that is passed. `save_result(result, "my_result")` refuses a folder `my_result` that has any content. `save_result(result, "my_result/result.yml")` refuses only an existing `result.yml`, and replaces `scheme.yml`, the parameter files and the arrays of a result that is already in the folder. To keep earlier results, save each result to a new folder.
+**Save each fit in a new folder.** The default `allow_overwrite=False`
+protects the path you supply. `result.save("trial")` refuses a non-empty
+folder. If you pass `"trial/result.yml"` instead, the check covers only
+that file. If it is absent, saving can replace other files already in
+`trial`, including the scheme and parameter tables.
 
 ### Scheme and fit
 
-| Name | Module | Purpose |
+`Scheme` from `glotaran.project` holds the library and experiments.
+`scheme.optimize(parameters, datasets, **options)` returns a `Result`.
+The fit works on copies of the inputs.
+
+- `parameters` is a [Parameters](#parameters) collection.
+- `datasets` maps each label in the scheme to an xarray dataset, an
+  xarray data array or a file path. Supply every dataset, even if the
+  scheme mentions a file. Extra dataset labels do not contribute to
+  the fit.
+
+Pass the following options by keyword.
+
+| Option | Default | Effect |
 | --- | --- | --- |
-| `Scheme` | `glotaran.project` | The model of an analysis: `library` and `experiments` |
+| `optimization_method` | `"TrustRegionReflection"` | Also accepts `"Dogbox"` and `"Levenberg-Marquardt"`. |
+| `maximum_number_function_evaluations` | `None` | Use SciPy's limit or supply your own. |
+| `ftol`, `xtol`, `gtol` | `1e-8` each | Stop on a small change in cost, a small step or a small gradient, respectively. |
+| `dry_run` | `False` | Evaluate once at the starting parameters. |
+| `verbose` | `True` | Print iterations and retain the parameter history. |
+| `raise_exception` | `False` | Raise an optimizer error immediately when set to `True`. See [exceptions](#errors-and-warnings). |
 
-`Scheme.optimize(parameters, datasets, **options)` runs a fit and returns a `Result`. The scheme, the parameters and the datasets are copied, so the call does not change them.
+For the trust-region methods, `None` disables an individual tolerance.
+Leave at least one usable tolerance. Levenberg–Marquardt requires all
+three tolerances and does not support finite parameter bounds.
 
-| Argument | Default | Meaning |
-| --- | --- | --- |
-| `parameters` | required | `Parameters` with the starting values |
-| `datasets` | required | Mapping of dataset label to an `xarray.Dataset`, an `xarray.DataArray` or a file path |
-| `optimization_method` | `"TrustRegionReflection"` | Also `"Dogbox"` and `"Levenberg-Marquardt"` |
-| `maximum_number_function_evaluations` | `None` | Limit of function evaluations; `None` for the SciPy default |
-| `ftol`, `gtol`, `xtol` | `1e-8` | Termination tolerances of `scipy.optimize.least_squares`; `None` disables one |
-| `dry_run` | `False` | Evaluate the model once at the starting values instead of fitting. The result has all arrays and `optimization_info.success == False` |
-| `verbose` | `True` | Print the iteration table to stdout and keep the parameter history |
-| `raise_exception` | `False` | Raise an error of the optimizer. With `False` it becomes a warning and the result has `optimization_info.success == False`, as long as the model can still be evaluated at the last parameters; see [Errors and warnings](#errors-and-warnings) |
-
-`Scheme.optimize` returns when the fit has ended. While the optimizer runs, `sys.stdout` of the process is replaced by an object that forwards to the original stream, also with `verbose=False`. An application that needs a timeout, a way to cancel a fit, or its own use of stdout during a fit runs the fit in a separate Python process.
+A [dry run](../user_documentation/fit.md#a-dry-run) is useful for checking
+the model with your inputs. It also solves for the amplitudes. It can stop
+at the first problem, so check the [data](#data) separately.
 
 ### Parameters
 
-| Name | Module | Purpose |
-| --- | --- | --- |
-| `Parameters` | `glotaran.parameter` | Collection of parameters, addressed by label |
-| `Parameter` | `glotaran.parameter` | One parameter |
-| `ParameterHistory` | `glotaran.parameter` | Parameter values of every function evaluation |
+Import `Parameters`, `Parameter` and `ParameterHistory` from
+`glotaran.parameter`. Load a collection with `load_parameters` or create it
+with `Parameters.from_list`, `from_dict` or `from_dataframe`.
 
-A `Parameter` has the fields `label`, `value`, `standard_error`, `expression`, `minimum`, `maximum`, `non_negative` and `vary`.
+| Operation | Returns |
+| --- | --- |
+| `parameters.get("rates.1")` | One `Parameter`, or raises `ParameterNotFoundError` |
+| `parameters.has("rates.1")` | Whether the label exists |
+| `parameters.labels`, `parameters.all()` | The labels or the parameters themselves |
+| `parameters.to_dataframe()` | A table with one row per parameter |
+| `parameters.copy()` | An independent collection |
 
-`Parameters` is created with `from_list`, `from_dict` or `from_dataframe`, or loaded from a file. `get(label)`, `has(label)`, `all()` and `labels` give access to the parameters, `to_dataframe()` returns a table with one row for each parameter, and `copy()` returns an independent copy.
+A `Parameter` has `label`, `value`, `minimum`, `maximum`, `vary`,
+`non_negative`, `expression` and `standard_error`. After editing a value
+in Python, call `parameters.update_parameter_expression()` to refresh
+dependent values. Check the [file spellings](#parameter-files) when
+writing YAML.
 
 ### Results
 
-| Name | Module | Purpose |
-| --- | --- | --- |
-| `Result` | `glotaran.project` | Everything a fit returns |
-| `OptimizationInfo` | `glotaran.optimization` | Statistics of the fit |
-| `OptimizerSettings` | `glotaran.optimization.info` | Method and tolerances the fit ran with |
-| `OptimizationResult` | `glotaran.optimization.objective` | Result arrays of one dataset |
-| `OptimizationHistory` | `glotaran.optimization.optimization_history` | Iteration table of the optimizer |
+`Result` is available from `glotaran.project`. Use [`result.save`](#result-folder)
+to keep a fit on disk.
 
-`Result` has these attributes:
-
-| Attribute | Type | Content |
-| --- | --- | --- |
-| `scheme` | `Scheme` | Copy of the scheme the fit ran with |
-| `initial_parameters` | `Parameters` | Starting values |
-| `optimized_parameters` | `Parameters` | Fitted values with standard errors; fixed and expression parameters have none |
-| `optimization_info` | `OptimizationInfo` | Statistics of the fit |
-| `optimizer_settings` | `OptimizerSettings` | Method and tolerances |
-| `optimization_results` | `dict[str, OptimizationResult]` | Result arrays by dataset label |
-| `input_data` | `dict[str, xarray.Dataset or DataArray]` | Input data by dataset label |
-| `record` | `RecordReference` or `None` | Record of a fit run through a `Project` |
-| `recomputation` | `dict` or `None` | Set on a result of `Project.recompute` |
-
-`Result.save(result_path)` writes the result like `save_result`.
-
-`OptimizationInfo` has `success`, `termination_reason`, `number_of_function_evaluations`, `number_of_jacobian_evaluations`, `free_parameter_labels`, `cost`, `chi_square`, `reduced_chi_square`, `root_mean_square_error`, `degrees_of_freedom`, `number_of_data_points`, `number_of_parameters`, `number_of_clps`, `optimality`, `additional_penalty`, `covariance_matrix`, `jacobian`, `parameter_history`, `optimization_history` and `glotaran_version`. The rows and columns of `covariance_matrix` follow `free_parameter_labels`.
-
-`success` is `True` when the optimizer returned a solution. It does not say whether the fit converged. `Scheme.optimize` ends in one of these ways:
-
-| Outcome | `success` | `termination_reason` | Statistics |
-| --- | --- | --- | --- |
-| A termination condition is satisfied | `True` | Message of SciPy, for example `` `ftol` termination condition is satisfied. `` | All set |
-| The limit of function evaluations is reached | `True` | `The maximum number of function evaluations is exceeded.` | All set |
-| No parameter is free | `True` | `No free parameters to optimize.` | Set from one evaluation |
-| `dry_run=True` | `False` | `Dry run.` | `cost`, `chi_square`, `reduced_chi_square`, `root_mean_square_error`, `degrees_of_freedom` and the other `number_of_*` fields are set; `number_of_jacobian_evaluations`, `optimality`, `jacobian` and `covariance_matrix` are `None` |
-| Error of the optimizer | `False` | Message of the error | `cost` is the cost at the last evaluated parameters; the others are `None` |
-
-`OptimizationResult` has:
-
-| Attribute | Content |
+| Attribute on `result` | Contents |
 | --- | --- |
-| `input_data` | Data the fit used, with `weight` if the input had one |
-| `residuals` | Data minus fit, not multiplied by `weight` |
-| `fitted_data` | `input_data` minus `residuals` |
-| `elements` | One `xarray.Dataset` for each element, by element label, with `amplitudes`, `concentrations` and element-specific arrays |
-| `activations` | One `xarray.Dataset` for each activation, by activation label |
-| `fit_decomposition` | `clp` and `matrix`: the conditionally linear parameters and the model matrix of the fit |
-| `meta` | `model_dimension`, `global_dimension`, `root_mean_square_error`, `weighted_root_mean_square_error` and `scale` |
+| `scheme` | Copy of the model used for the fit |
+| `initial_parameters` | Starting values |
+| `optimized_parameters` | Parameters used by the model, with the estimates |
+| `optimization_info` | Statistics and termination information for the whole fit |
+| `optimizer_settings` | Method, tolerances and evaluation limit |
+| `optimization_results` | Dataset label → `OptimizationResult` |
+| `input_data` | Dataset label → input dataset or array |
+| `record` | Project record reference, or `None` |
+| `recomputation` | Details from `Project.recompute`, or `None` |
 
-For data with a `weight`, `meta.root_mean_square_error` is computed from the residuals and `meta.weighted_root_mean_square_error` from the residuals multiplied by the weight. The `cost`, `chi_square` and `root_mean_square_error` of `OptimizationInfo` cover all datasets and use the weighted residuals.
+#### Why the fit stopped
+
+Read `info.success` **together with** `info.termination_reason`.
+The [fit guide](../user_documentation/fit.md) compares these outcomes
+on the same data.
+
+| Outcome | `success` | What to expect |
+| --- | --- | --- |
+| Converged | `True` | A SciPy message about `ftol`, `xtol` or `gtol`. |
+| Evaluation limit reached | `True` | SciPy reports that it exceeded the maximum number of evaluations. Check the estimates before using them. |
+| All parameters fixed | `True` | `No free parameters to optimize.` One evaluation. |
+| Dry run | `False` | `Dry run.` Arrays and statistics for the starting point. No Jacobian or covariance matrix. |
+| Optimizer error | `False` if a result is returned | The exception message. A cost may be available even when the RMSE is missing. |
+
+`OptimizationInfo` has no separate SciPy convergence flag or numeric
+termination code. A project record stores `summary.converged`.
+
+#### Fit statistics
+
+| Question | Attributes on `info` |
+| --- | --- |
+| How large are the discrepancies? | `cost`, `chi_square`, `reduced_chi_square`, `root_mean_square_error`, `additional_penalty` |
+| How many values were fitted? | `number_of_data_points`, `number_of_parameters`, `number_of_clps`, `degrees_of_freedom` |
+| How much work did the optimizer do? | `number_of_function_evaluations`, `number_of_jacobian_evaluations`, `optimality` |
+| How are the free parameters related? | `free_parameter_labels`, `jacobian`, `covariance_matrix` |
+| How did the fit progress? | `parameter_history`, `optimization_history` |
+| Which package is running? | `glotaran_version` |
+
+The covariance rows and columns follow `free_parameter_labels`. When
+standard errors are calculated, fixed and expression parameters have
+`NaN` for their error. For a log-transformed parameter, see
+[how to convert the error](../user_documentation/fit.md#what-to-check-after-a-fit).
+Calculate correlations before saving. The Jacobian and covariance matrix
+are absent after loading.
+
+#### Arrays for one dataset
+
+| Attribute on `fit` | Contents |
+| --- | --- |
+| `input_data` | The measured signal and any input weights |
+| `residuals` | Data minus fit, before weighting |
+| `fitted_data` | Input signal minus residuals |
+| `elements` | Results by element label, e.g. `fit.elements["decay"]` |
+| `activations` | Results by activation label when available |
+| `fit_decomposition` | Fitted amplitudes (`clp`) and model matrix (`matrix`), when available |
+| `meta` | `model_dimension`, `global_dimension`, `scale` and dataset errors |
+
+In the example above, `fit.residuals` is an xarray `DataArray`. After
+loading a full result, `fit.residuals` and `fit.input_data` are datasets.
+Use `fit.residuals["residual"]` and `fit.input_data["data"]` for the
+arrays. See [Read, save and load results](../user_documentation/results.md)
+for a worked example.
+
+`fit.meta.root_mean_square_error` describes this dataset. Its weighted
+counterpart, `weighted_root_mean_square_error`, uses residuals multiplied
+by the weights. The overall statistics on `info` include all datasets,
+weights and any penalties. The overall RMSE accounts for the fitted
+parameters and amplitudes in its [degrees of freedom](../quickstart.md#does-the-model-fit-the-data).
+
+#### Types for applications
+
+| Class | Import from |
+| --- | --- |
+| `OptimizationInfo` | `glotaran.optimization` |
+| `OptimizerSettings` | `glotaran.optimization.info` |
+| `OptimizationResult` | `glotaran.optimization.objective` |
+| `OptimizationHistory` | `glotaran.optimization.optimization_history` |
 
 ### Projects
 
-| Name | Module | Purpose |
-| --- | --- | --- |
-| `Project` | `glotaran.project` | Folder that records fits and exports results |
-| `RecordReference` | `glotaran.project.record` | `id` and `path` of a record |
-| `FitComparison` | `glotaran.project.compare` | Result of `Project.compare_results` |
+Import `Project` from `glotaran.project`. `Project.start(folder)` opens
+or creates a project. With no argument it uses the working directory.
+Its paths are `folder`, `results_folder`, `exports_folder` and `project_file`.
 
-`Project` has the methods `start`, `optimize`, `recompute`, `list_results`, `compare_results` and `export`, and the attributes `folder`, `results_folder`, `exports_folder` and `project_file`. [Projects](../user_documentation/project.md) describes them.
+| Method | Purpose |
+| --- | --- |
+| `project.optimize` | Run and record a fit. A dry run skips recording. |
+| `project.list_results` | Return a table of records. |
+| `project.compare_results` | Show what changed between two fits. |
+| `project.recompute` | Evaluate recorded estimates with the input data you supply. |
+| `project.export` | Write a [portable result](#project-folder) and return its path. |
+
+`RecordReference` from `glotaran.project.record` has `id` and `path`.
+`FitComparison` comes from `glotaran.project.compare`. See the
+[project guide](../user_documentation/project.md) for a complete example.
 
 ### Simulation
 
-| Name | Module | Purpose |
-| --- | --- | --- |
-| `simulate` | `glotaran.simulation` | Compute a dataset from a data model, a library, parameters and coordinates |
+Import `simulate` from `glotaran.simulation`. The call
+`simulate(model, library, parameters, coordinates, clp=None, **options)`
+returns a dataset. Here `model` describes one dataset.
+
+Supply either `global_elements` in the model or a `clp` array of
+amplitudes. To add noise, use `noise=True`. The default standard
+deviation is `noise_std_dev=1.0`. The default seed is `noise_seed=42`.
+Set the seed to `None` for fresh noise on each call.
+
+The [scheme example](../user_documentation/scheme.md) uses a spectral
+element. The {doc}`notebook <../notebooks/getting_started/getting_started>`
+supplies amplitudes directly.
 
 ### Building a scheme in code
 
-| Name | Module | Purpose |
-| --- | --- | --- |
-| `ExperimentModel` | `glotaran.model.experiment_model` | Datasets that are fitted together |
-| `DataModel` | `glotaran.model.data_model` | Model of one dataset |
-| `ModelLibrary` | `glotaran.project.library` | Elements of a scheme, by label |
+`load_scheme(text, format_name="yml_str")` accepts YAML or JSON text.
+For a dictionary with the same structure as the [scheme file](#scheme-file),
+use `Scheme.from_dict(spec)`.
 
-`Scheme.from_dict` takes a dictionary with the structure of a scheme file, for example parsed JSON.
+| Class | Import from | Describes |
+| --- | --- | --- |
+| `Scheme` | `glotaran.project` | Library and experiments |
+| `ModelLibrary` | `glotaran.project.library` | Elements by label |
+| `ExperimentModel` | `glotaran.model.experiment_model` | Datasets fitted together |
+| `DataModel` | `glotaran.model.data_model` | One dataset and its elements |
 
 ### JSON Schema of the scheme
 
-| Name | Module | Purpose |
-| --- | --- | --- |
-| `create_model_scheme_json_schema` | `glotaran.utils.json_schema` | JSON Schema of a scheme file |
+Download the {download}`0.8.0 schema <../_static/scheme.schema.json>`
+or generate a schema that includes the plugins in your environment.
 
-`create_model_scheme_json_schema()` returns the schema as a dictionary, and with `output_path` it writes a file. The schema lists every element, activation and option of the installed pyglotaran, including those of plugins. With `parameters` it also lists the labels of those parameters, which an editor can offer as completions. An editor or a form generator can use the schema to validate and complete a scheme.
+```python
+from glotaran.utils.json_schema import create_model_scheme_json_schema
 
-The schema is an aid for editors and form generators, and validates only part of what `load_scheme` checks. It checks field names and types, and not the references: the label of a parameter or an element that does not exist still validates. It also does not check the fields that an element requires of the datasets that use it: a dataset with a kinetic element and no `activations`, or a dataset with only a baseline element and `activations`, passes the schema and is rejected by `load_scheme`. A program that needs to know whether a scheme is valid loads it with `load_scheme`, then runs `Scheme.optimize` with `dry_run=True`, which also reports missing parameters and model issues, and catches the errors of both.
+schema = create_model_scheme_json_schema()
+create_model_scheme_json_schema("schema.json", parameters=parameters)
+```
+
+With no output path the function returns a dictionary. Passing
+`parameters` from the [workflow](#workflow) adds parameter labels for
+editor completion. A parameter file path works too.
+
+Use three checks when accepting a scheme from another program.
+
+1. The schema checks the structure, field names and types. It rejects
+   unknown top-level keys that the loader may ignore.
+2. `load_scheme` resolves elements and checks fields required by their
+   types. A kinetic element without `activations` can pass the schema
+   and fail here. So can a baseline-only dataset with `activations`.
+3. `scheme.optimize(..., dry_run=True)` checks the inputs together. It can
+   catch an unknown parameter or an empty `activations: {}` mapping.
 
 ### Plugins
 
-| Name | Module | Purpose |
-| --- | --- | --- |
-| `data_io_plugin_table`, `project_io_plugin_table` | `glotaran.io` | List the installed file formats |
-| `set_data_plugin`, `set_project_plugin` | `glotaran.io` | Select one of two plugins that claim the same format |
-| `register_data_io`, `DataIoInterface` | `glotaran.io` | Write a data format plugin |
-| `register_project_io`, `ProjectIoInterface` | `glotaran.io` | Write a scheme, parameter or result format plugin |
-| `Element` | `glotaran.model.element` | Base class of an element plugin |
+Import the file plugin utilities from `glotaran.io`.
 
-Plugins are found through the entry point groups `glotaran.plugins.data_io`, `glotaran.plugins.project_io` and `glotaran.plugins.elements`.
+| Task | Measurement files | Schemes, parameters and results |
+| --- | --- | --- |
+| List formats | `data_io_plugin_table` | `project_io_plugin_table` |
+| Select an implementation | `set_data_plugin` | `set_project_plugin` |
+| Register a plugin | `register_data_io` | `register_project_io` |
+| Implement an interface | `DataIoInterface` | `ProjectIoInterface` |
+
+The entry point groups are `glotaran.plugins.data_io`,
+`glotaran.plugins.project_io` and `glotaran.plugins.elements`.
+For an element plugin, subclass `Element` from `glotaran.model.element`.
+For the tables and the 0.8.0 registry imports, see
+[Check your installation](../user_documentation/using_plugins.md#check-your-installation).
 
 ### Errors and warnings
 
-| Name | Module | Raised for |
+The exceptions below do not all share a pyglotaran base class. Code
+that must recover from a failed fit should handle errors both while
+loading the inputs and while running `scheme.optimize`.
+
+| Name | Import from | Typical cause |
 | --- | --- | --- |
-| `GlotaranUserError` | `glotaran.model.errors` | Input that cannot be used, such as a dataset label without data |
-| `GlotaranModelError` | `glotaran.model.errors` | A model that is inconsistent |
-| `GlotaranModelIssues` | `glotaran.model.errors` | A list of problems found when a fit starts; subclass of `GlotaranModelError` |
-| `ParameterNotFoundError` | `glotaran.parameter.parameters` | A parameter label that is not in the parameters |
+| `GlotaranUserError` | `glotaran.model.errors` | Missing dataset or repeated dataset label |
+| `GlotaranModelError` | `glotaran.model.errors` | Inconsistent model |
+| `GlotaranModelIssues` | `glotaran.model.errors` | Model problems found at fit time, e.g. empty activations. Subclass of `GlotaranModelError`. |
+| `ParameterNotFoundError` | `glotaran.parameter.parameters` | Unknown parameter label |
+| `UnsupportedMethodError` | `glotaran.optimization.optimization` | Unknown optimization method |
 | `GlotaranApiDeprecationWarning` | `glotaran.deprecation` | Use of a deprecated name |
 
-An unknown field in an experiment, a dataset, an element or an activation raises `pydantic.ValidationError`, as does an invalid parameter label. With `raise_exception=True`, an error of the optimizer is raised unchanged, for example a `ValueError` from SciPy for a starting value outside its bounds.
+An invalid parameter label or an unexpected field on an experiment,
+dataset, element or activation can raise `pydantic.ValidationError`.
+Some problems surface as Python errors.
 
-`raise_exception=False` covers only errors inside the optimizer. `Scheme.optimize` raises, whatever its value:
+| Symptom | Check |
+| --- | --- |
+| `KeyError` | Required scheme sections, element labels and the model dimension |
+| `AttributeError` | Is there a variable named `data`? |
+| `StopIteration` | Does the measurement have a second dimension? |
+| `ValueError` | Do the weights have the shape of the data? Are starting values within bounds? |
 
-- before the fit, for input it cannot use: `GlotaranUserError` for a dataset label without data or a label used by two experiments, `ParameterNotFoundError` for a parameter label of the scheme that is not in the parameters, `GlotaranModelIssues` for other model problems such as a kinetic dataset without activations, and `UnsupportedMethodError` for an unknown `optimization_method`;
-- after the optimizer stops, when the model cannot be evaluated at the last parameters. The fit then emits the warning and raises the error of the optimizer. An example is data with a NaN in an experiment with `residual_function: non_negative_least_squares`, which raises `ValueError`.
+`raise_exception=False` handles exceptions **inside the optimizer**.
+It emits a warning and returns a failed result if the model can still
+be evaluated. Input errors before optimization still raise. If evaluation
+fails again after an optimizer error, pyglotaran raises the original
+exception. Use `raise_exception=True` to propagate it immediately.
 
-An application that must always get a result catches these exceptions around `Scheme.optimize`.
+#### Running fits from other applications
+
+0.8.0 has no command-line interface. A program in another language can
+run a Python script. `scheme.optimize` waits for the fit to finish and
+temporarily replaces `sys.stdout` for the entire process, including with
+`verbose=False`. It has no progress callback. The iteration history comes
+from the printed table. Use a separate process if an application needs
+to isolate output, cancel a fit or impose a timeout.
 
 ## Data
 
