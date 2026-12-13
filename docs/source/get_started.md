@@ -12,11 +12,21 @@ with the ones in the guide.
 
 ## Work through a notebook
 
-For a step-by-step analysis with plots, follow the
-[notebook installation instructions](installation.md#add-plotting-and-jupyterlab), then open the
-{doc}`notebook tutorial <notebooks/getting_started/getting_started>`.
-You'll fit a model in which one state feeds the next and learn how to keep
-a record of each fit.
+Why does a signal keep growing after the pulse has passed? Follow the
+{doc}`notebook tutorial <notebooks/getting_started/getting_started>`
+to see how one excited state can feed the next.
+
+1. [Install the plotting tools and JupyterLab](installation.md#add-plotting-and-jupyterlab).
+2. Save {download}`getting_started.ipynb <notebooks/getting_started/getting_started.ipynb>`
+   in your analysis folder. It makes its own data and includes the model.
+3. Open it in JupyterLab and press **Shift+Enter** to run each cell.
+
+If you prefer to edit the model in a text editor, you can also download
+the {download}`scheme <notebooks/getting_started/my_project/models/my_scheme.yaml>`
+and the {download}`starting parameters <notebooks/getting_started/my_project/parameters/my_parameters.yaml>`.
+Load them with `load_scheme("my_scheme.yaml")` and
+`load_parameters("my_parameters.yaml")` in place of the two YAML strings
+for the fit. Keep the known simulation values unchanged.
 
 ## Bring an existing analysis
 

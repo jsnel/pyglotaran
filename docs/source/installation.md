@@ -73,7 +73,10 @@ The long identifier selects the [revision of pyglotaran-extras](https://github.c
 tested with this tutorial. The 0.7.5 release of the plotting package
 expects the older result format and lacks the `convert` function used here.
 
-Start JupyterLab from your analysis folder. It opens in your browser.
+Save {download}`getting_started.ipynb <notebooks/getting_started/getting_started.ipynb>`
+in your analysis folder. Start JupyterLab there using the command for
+your system. When it opens in your browser, double-click the notebook
+and run the first cell with **Shift+Enter**.
 
 **Windows**
 

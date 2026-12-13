@@ -130,6 +130,14 @@ pygments_style = "sphinx"
 nbsphinx_prolog = r"""
 {% set docname = 'docs/source/' + env.doc2path(env.docname, base=None)| replace('\\', '/') %}
 
+{% if env.docname == 'notebooks/getting_started/getting_started' %}
+.. only:: html
+
+    :download:`Download the notebook <getting_started.ipynb>`
+    · :doc:`Installation instructions </installation>`
+    · :doc:`Example files </get_started>`
+{% endif %}
+
 .. raw:: latex
 
     \nbsphinxstartnotebook{\scriptsize\noindent\strut
