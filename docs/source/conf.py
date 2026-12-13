@@ -155,8 +155,8 @@ nbsphinx_execute_arguments = [
 
 # llms.txt lists the pages, llms-full.txt holds their source text. Left out are the proposed 1.0
 # policy, the module reference (large, and the installed package has the same docstrings), the notebooks
-# (their source is JSON) and the page that keeps the old introduction URL. The example scripts
-# are appended, because the pages only include them.
+# (their source is JSON) and the page that keeps the old introduction URL. Append the scripts
+# and YAML inputs because the pages refer to them by path.
 llms_txt_summary = (
     "pyglotaran is a Python library for global and target analysis of time-resolved "
     "spectroscopy data. It is installed as `pyglotaran` and imported as `glotaran`."
@@ -170,7 +170,12 @@ llms_txt_exclude = [
     "introduction",
     "notebooks/*",
 ]
-llms_txt_code_files = ["+:examples/*.py"]
+llms_txt_code_files = [
+    "+:examples/*.py",
+    "+:examples/migration/*.yml",
+    "+:notebooks/getting_started/my_project/models/my_scheme.yaml",
+    "+:notebooks/getting_started/my_project/parameters/my_parameters.yaml",
+]
 # The links in llms.txt are absolute on Read the Docs, where they include the version
 html_baseurl = os.environ.get("READTHEDOCS_CANONICAL_URL", "")
 

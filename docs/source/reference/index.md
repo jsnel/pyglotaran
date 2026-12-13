@@ -36,8 +36,9 @@ If you use extra element plugins, [generate a schema from your installation](pub
 
 Two text files are available at the root of each documentation version.
 `llms.txt` links to the source pages. `llms-full.txt` combines their
-text and the example scripts. The notebooks and generated module
-documentation are excluded.
+text with the example scripts and the YAML files used in the tutorial
+and migration guide. The notebooks and generated module documentation
+are excluded.
 
 ```{toctree}
 :hidden:
