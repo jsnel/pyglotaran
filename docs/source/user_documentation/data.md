@@ -66,6 +66,41 @@ insert `table = table.T` just after `read_csv`. Remove units from the
 numeric column headings, but record them with your analysis. A rate
 fitted to a time axis in picoseconds is in inverse picoseconds.
 
+### Use the table in a fit
+
+Once you've checked the full table, save the labelled dataset as a
+NetCDF file. Use a new file name so you can keep the original measurement.
+
+```python
+from glotaran.io import save_dataset
+
+save_dataset(dataset, "measurement.nc")
+```
+
+In the [fit from files](../quickstart.md#try-the-same-fit-from-files),
+replace the line that sets `data_file` with `data_file = Path("measurement.nc")`.
+Run it from the folder containing `measurement.nc` and `quickstart_result`.
+The [scheme](scheme.md) and [starting values](parameters.md) should
+describe your sample.
+
+:::{tip}
+**Practise with a full table.** In an empty folder, run the
+[Quickstart](../quickstart.md) and use the following code to make a CSV
+file from its 201 times and 31 wavelengths. The `mode="x"` option protects
+an existing file with the same name.
+
+```python
+from glotaran.io import load_dataset
+
+source = load_dataset("quickstart_result/optimization_results/my_data/input_data.nc")
+source.data.to_pandas().to_csv("measurement.csv", mode="x")
+```
+
+Now follow [Start with a table](#start-with-a-table) using this file.
+At 5 ps and 670 nm you should read about 0.612. After conversion and
+refitting you should recover rates of about 0.6 and 0.1 per picosecond.
+:::
+
 ## Start with arrays
 
 With a two-dimensional array `signal` and arrays of times and wavelengths,

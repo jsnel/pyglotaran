@@ -230,6 +230,8 @@ print(result.optimized_parameters.to_dataframe()[["label", "value"]])
 
 You should recover the same two rates. To try your own measurement, change
 `data_file` to the path to your [prepared data](user_documentation/data.md).
+If your instrument writes CSV files, first
+[turn the table into a NetCDF file](user_documentation/data.md#start-with-a-table).
 The label `my_data` still identifies the dataset in the scheme, whatever
 the file is called.
 
