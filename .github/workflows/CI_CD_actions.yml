@@ -27,11 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Setup conda
-        uses: s-weigand/setup-conda@v1
-        with:
-          conda-channels: conda-forge
-          activate-conda: false
       - name: Set up Python 3.13
         uses: actions/setup-python@v7.1.0
         with:
@@ -47,7 +42,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          conda install -y pandoc
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc
           uv sync --frozen --group docs
       - name: Show installed packages
         run: uv pip list
@@ -60,11 +56,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Setup conda
-        uses: s-weigand/setup-conda@v1
-        with:
-          conda-channels: conda-forge
-          activate-conda: false
       - name: Set up Python 3.13
         uses: actions/setup-python@v7.1.0
         with:
@@ -79,7 +70,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          conda install -y pandoc
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc
           uv sync --frozen --group docs
       - name: Show installed packages
         run: uv pip list
@@ -107,7 +99,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          conda install -y pandoc
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc
           uv sync --frozen --group docs
       - name: Show installed packages
         run: uv pip list
