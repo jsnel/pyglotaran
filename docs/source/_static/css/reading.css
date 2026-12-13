@@ -1,0 +1,17 @@
+/* Inline names can be wider than a phone. Keep code blocks intact. */
+.bd-article p code .pre {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* The two sidebars can leave a narrow column even on a laptop. */
+.bd-article .pst-scrollable-table-container {
+  container-type: inline-size;
+}
+
+@container (max-width: 43rem) {
+  .bd-article table.table :is(th, td),
+  .bd-article table.table code .pre {
+    overflow-wrap: anywhere;
+  }
+}
