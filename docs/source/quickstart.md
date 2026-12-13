@@ -45,6 +45,27 @@ is 1 divided by the rate. After one lifetime about 37% of the original
 population remains. Here the lifetimes are about 1.7 ps and 10 ps.
 One picosecond (ps) is one trillionth of a second.
 
+## Check the answer by hand
+
+For a single exponential decay with rate *k*, the fraction left after
+time *t* is `exp(-k * t)`. Try it at **5 ps** using the two rates we
+put in. The picoseconds cancel when you multiply the rate by the time.
+
+- Fast decay, `exp(-0.6 * 5)` ≈ 0.05. About **5%** remains.
+- Slow decay, `exp(-0.1 * 5)` ≈ 0.61. About **61%** remains.
+
+At 630 nm almost all the signal comes from the fast decay. At 670 nm
+the slow decay dominates. Both signals start near 1. Where should the
+two curves cross the dashed line?
+
+```{figure} images/png/quickstart_traces.png
+:alt: At 5 ps the fitted curves lie near 0.05 at 630 nm and 0.61 at 670 nm. The simulated points scatter around the curves.
+:width: 100%
+
+The dots are the simulated measurements. The lines show the fit. At
+5 ps the measured signals are 0.048 and 0.612, close to our predictions.
+```
+
 ## Does the model fit the data?
 
 Look at the left panel below. Time runs **up** the page. At the bottom,
@@ -100,6 +121,11 @@ Reading across one row gives a **spectrum** at that time.
 Each state contributes a table of its own. `np.outer` multiplies every value
 in a decay curve by every value in its spectrum. We add the two tables and
 some random noise. The fixed seed makes the noise repeatable.
+
+**What happens between the peaks?** At 650 nm both states contribute
+equally at time zero. After 5 ps the fraction of the signal left is
+about `(0.05 + 0.61) / 2`, or 33%. This intermediate value comes from
+mixing the two decays. We can explain it with the same two rates.
 
 The `xarray.Dataset` keeps the signal and its labels together. Its variable
 `data` has 201 rows (`time`) and 31 columns (`spectral`).
